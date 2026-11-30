@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import { onMount, tick } from 'svelte';
     import { user, loading as authLoading, login } from './auth';
     import TicketVerwaltung from './TicketVerwaltung.svelte';
     import {
@@ -13,6 +13,7 @@
         ladeVerwaltungGuilds,
         zeit,
         datum,
+        alsDatum,
         groesse,
         erwaehnungen,
         webadresse,
@@ -22,6 +23,7 @@
         type TicketPanel,
         type TicketRow,
         type TicketDetail,
+        type TicketMessage,
         type LegacyRow,
         type VerwaltungGuild,
     } from './tickets';
@@ -191,6 +193,8 @@
         reiter = neu;
         detailSchliessen();
         if (neu === 'verwaltung') return;
+        // Der Status-Filter hängt reaktiv am Reiter; erst nach dem Update abfragen.
+        await tick();
         if (neu === 'altdaten') {
             altdatenSeite = 0;
             await listeAltdaten();
@@ -236,6 +240,10 @@
         }
     }
 
+    function statusText(s: string): string {
+        return s === 'open' ? 'offen' : s === 'deleted' ? 'gelöscht' : 'geschlossen';
+    }
+
     function discordLink(channelId: string): string {
         return `https://discord.com/channels/${guild?.id}/${channelId}`;
     }
@@ -257,82 +265,176 @@
     $: serverListe = alleGuilds($ticketGuilds, verwaltungGuilds);
     $: darfVerwalten = !!guild && verwaltungGuilds.some((v) => v.id === guild?.id);
     $: nurVerwaltung = nurVerwalten(guild);
+
+    // --- Darstellung des Verlaufs ------------------------------------------
+
+    function esc(t: string): string {
+        return t
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    /** Inline-Auszeichnung (Fett, Kursiv, Unterstrichen, Durchgestrichen, Code, Links). Zuerst wird alles maskiert. */
+    function inline(roh: string): string {
+        const teile: string[] = [];
+        const merke = (html: string) => `\u0000${teile.push(html) - 1}\u0000`;
+        let t = esc(roh);
+        t = t.replace(/`([^`\n]+)`/g, (_, c) => merke(`<code>${c}</code>`));
+        t = t.replace(/https?:\/\/[^\s<]*[^\s<.,;:!?)\]]/g, (u) =>
+            merke(`<a href="${u}" target="_blank" rel="noreferrer">${u}</a>`),
+        );
+        t = t
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/__(.+?)__/g, '<u>$1</u>')
+            .replace(/~~(.+?)~~/g, '<s>$1</s>')
+            .replace(/\*(?!\s)(.+?)\*/g, '<em>$1</em>');
+        return t.replace(/\u0000(\d+)\u0000/g, (_, n) => teile[Number(n)]);
+    }
+
+    /** Discord-Text als sicheres HTML: Codeblöcke, dann Inline-Auszeichnung. */
+    function formatiere(text: string | null | undefined): string {
+        if (!text) return '';
+        let aus = '';
+        let pos = 0;
+        for (const m of text.matchAll(/```(?:[\w+-]+\n)?([\s\S]*?)```/g)) {
+            aus += inline(text.slice(pos, m.index));
+            aus += `<pre>${esc(m[1].replace(/\n$/, ''))}</pre>`;
+            pos = (m.index ?? 0) + m[0].length;
+        }
+        return aus + inline(text.slice(pos));
+    }
+
+    function tagKey(d: Date): string {
+        return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    }
+
+    function uhr(roh: string): string {
+        const d = alsDatum(roh);
+        return Number.isNaN(d.getTime())
+            ? zeit(roh)
+            : d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function tagText(d: Date): string {
+        return d.toLocaleDateString('de-DE', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+        });
+    }
+
+    interface VerlaufZeile {
+        m: TicketMessage;
+        tag: string | null;
+        kopf: boolean;
+    }
+
+    /** Tageszeilen einfügen; Nachrichten desselben Autors binnen 7 Minuten hängen sich an die vorige. */
+    function baueVerlauf(liste: TicketMessage[]): VerlaufZeile[] {
+        const aus: VerlaufZeile[] = [];
+        let letzterTag = '';
+        let letzte: { id: string; zeit: number } | null = null;
+        for (const m of liste) {
+            const d = alsDatum(m.sent_at ?? '');
+            const gueltig = !Number.isNaN(d.getTime());
+            const key = gueltig ? tagKey(d) : '';
+            const neuerTag = gueltig && key !== letzterTag;
+            if (neuerTag) letzterTag = key;
+            const t = gueltig ? d.getTime() : 0;
+            const kopf =
+                neuerTag ||
+                !letzte ||
+                letzte.id !== m.author_id ||
+                !gueltig ||
+                t - letzte.zeit > 7 * 60 * 1000;
+            aus.push({ m, tag: neuerTag ? tagText(d) : null, kopf });
+            letzte = { id: m.author_id, zeit: t };
+        }
+        return aus;
+    }
+
+    function initiale(name: string): string {
+        const z = Array.from((name || '?').replace(/^[^\p{L}\p{N}]+/u, ''))[0];
+        return (z ?? '?').toUpperCase();
+    }
+
+    /** Ruhiger, aber unterscheidbarer Farbton je Autor. */
+    function farbton(id: string, name: string): number {
+        let h = 0;
+        for (const c of id + name) h = (h * 31 + c.charCodeAt(0)) % 360;
+        return h;
+    }
+
+    $: verlauf = baueVerlauf(detail?.messages ?? []);
 </script>
 
-<div class="tickets-page" class:light={theme === 'light'}>
+<div class="tickets-page">
     {#if $authLoading}
-        <div class="mitte"><div class="spinner"></div></div>
+        <div class="mitte"><div class="spinner" aria-label="Lädt"></div></div>
     {:else if !$user}
-        <div class="mitte">
-            <div class="karte-leer">
-                <div class="icon">🔒</div>
-                <h2>Anmeldung nötig</h2>
-                <p>
-                    Das Ticket-Dashboard zeigt dir genau die Bereiche, die du
-                    auch in Discord siehst. Dafür musst du angemeldet sein.
-                </p>
-                <button class="knopf" on:click={login}>
-                    Mit Discord anmelden
-                </button>
-            </div>
+        <section class="seitenkopf">
+            <h1 class="d">Tickets</h1>
+            <p class="neben">
+                Das Ticket-Dashboard zeigt dir genau die Bereiche, die du auch in Discord siehst.
+                Dafür musst du angemeldet sein.
+            </p>
+        </section>
+        <div class="bereich">
+            <button class="knopf" on:click={login}>Mit Discord anmelden</button>
         </div>
     {:else if $ticketGuilds !== null && $ticketGuilds.length === 0 && verwaltungGeladen && verwaltungGuilds.length === 0}
-        <div class="mitte">
-            <div class="karte-leer">
-                <div class="icon">🎫</div>
-                <h2>Kein Zugriff</h2>
-                <p>
-                    Tickets sieht nur, wer in Discord die entsprechende
-                    Team-Rolle trägt. Das Dashboard entscheidet das nicht selbst
-                    — es fragt den Ticket-Bot, und der prüft deine echten
-                    Rollen.
-                </p>
-            </div>
-        </div>
+        <section class="seitenkopf">
+            <h1 class="d">Kein <span class="eis">Zugriff</span></h1>
+            <p class="neben">
+                Tickets sieht nur, wer in Discord die entsprechende Team-Rolle trägt. Das Dashboard
+                fragt den Ticket-Bot, und der prüft deine echten Rollen.
+            </p>
+        </section>
     {:else}
-        <header class="kopf">
-            <div>
-                <h1>Tickets</h1>
-                <p class="unter">
-                    Was du hier siehst, entspricht deinen Rollen auf Discord.
-                </p>
-            </div>
+        {#if !detail}
+            <section class="seitenkopf">
+                <h1 class="d">Tickets</h1>
+                <p class="neben">Was du hier siehst, entspricht deinen Rollen auf Discord.</p>
+            </section>
+        {/if}
 
-            {#if serverListe.length > 1}
-                <div class="server-wahl">
-                    {#each serverListe as g (g.id)}
-                        <button
-                            class="server"
-                            class:aktiv={guild?.id === g.id}
-                            on:click={() => serverWechseln(g)}
-                        >
-                            {#if g.icon}
-                                <img src={g.icon} alt="" />
-                            {/if}
-                            {g.name}
-                        </button>
-                    {/each}
-                </div>
-            {/if}
-        </header>
+        {#if serverListe.length > 1 && !detail}
+            <div class="server-wahl bereich" role="group" aria-label="Server">
+                {#each serverListe as g (g.id)}
+                    <button
+                        class="server"
+                        class:aktiv={guild?.id === g.id}
+                        aria-pressed={guild?.id === g.id}
+                        on:click={() => serverWechseln(g)}
+                    >
+                        {#if g.icon}<img src={g.icon} alt="" />{/if}
+                        {g.name}
+                    </button>
+                {/each}
+            </div>
+        {/if}
 
         {#if fehler}
-            <div class="fehler">
-                {fehler}
-                <button class="klein" on:click={alles}>Erneut versuchen</button>
+            <div class="bereich">
+                <div class="fehler fehlerzeile">
+                    <span>{fehler}</span>
+                    <button class="textlink" on:click={alles}>Erneut versuchen</button>
+                </div>
             </div>
         {/if}
 
         {#if laedt}
-            <div class="mitte"><div class="spinner"></div></div>
+            <div class="mitte"><div class="spinner" aria-label="Lädt"></div></div>
         {:else if detail}
-            <!-- Verlauf eines einzelnen Tickets -->
+            <!-- Verlauf eines einzelnen Tickets: eigene Ansicht -->
             <div class="verlauf">
-                <button class="zurueck" on:click={detailSchliessen}>
-                    ← Zurück zur Liste
-                </button>
-
-                <div class="verlauf-kopf">
+                <div class="verlauf-kopf bereich">
+                    <button class="textlink zurueck" on:click={detailSchliessen}>
+                        <span aria-hidden="true">←</span> Alle Tickets
+                    </button>
                     <h2>{detail.ticket.channel_name}</h2>
                     <dl>
                         <div>
@@ -341,32 +443,31 @@
                         </div>
                         <div>
                             <dt>Eröffner</dt>
-                            <dd>
-                                {detail.ticket.owner_name ??
-                                    detail.ticket.owner_id}
+                            <dd>{detail.ticket.owner_name ?? detail.ticket.owner_id}</dd>
+                        </div>
+                        <div>
+                            <dt>Status</dt>
+                            <dd class:eis={detail.ticket.status === 'open'}>
+                                {statusText(detail.ticket.status)}
                             </dd>
                         </div>
                         <div>
                             <dt>Geöffnet</dt>
-                            <dd>{zeit(detail.ticket.opened_at)}</dd>
-                        </div>
-                        <div>
-                            <dt>Status</dt>
-                            <dd>{detail.ticket.status}</dd>
+                            <dd class="mono">{zeit(detail.ticket.opened_at)}</dd>
                         </div>
                         {#if detail.ticket.closed_at && detail.ticket.closed_at !== 'null'}
                             <div>
                                 <dt>Geschlossen</dt>
-                                <dd>{zeit(detail.ticket.closed_at)}</dd>
+                                <dd class="mono">{zeit(detail.ticket.closed_at)}</dd>
                             </div>
                         {/if}
                         <div>
                             <dt>Nachrichten</dt>
-                            <dd>{detail.messages.length}</dd>
+                            <dd class="mono">{detail.messages.length}</dd>
                         </div>
                     </dl>
                     <a
-                        class="discord"
+                        class="textlink"
                         href={discordLink(detail.ticket.channel_id)}
                         target="_blank"
                         rel="noreferrer">In Discord öffnen ↗</a
@@ -374,105 +475,91 @@
                 </div>
 
                 {#if detail.messages.length === 0}
-                    <p class="hinweis">
-                        Für dieses Ticket wurde kein Verlauf aufgezeichnet. Bei
-                        Tickets, die vor der Umstellung geschlossen wurden, ist
-                        das normal — deren Verlauf liegt weiterhin als
-                        Ticket-Tool-Transcript im Log-Kanal.
+                    <p class="hinweis bereich">
+                        Für dieses Ticket wurde kein Verlauf aufgezeichnet. Bei Tickets, die vor der
+                        Umstellung geschlossen wurden, ist das normal — deren Verlauf liegt weiterhin
+                        als Ticket-Tool-Transcript im Log-Kanal.
                     </p>
                 {/if}
 
                 <div class="nachrichten">
-                    {#each detail.messages as m, i (i)}
-                        <article class="msg" class:geloescht={m.deleted}>
-                            <div class="msg-kopf">
-                                <span class="autor">{m.author_name}</span>
-                                {#if m.bot}<span class="bot">Bot</span>{/if}
-                                <time>{zeit(m.sent_at)}</time>
-                                {#if m.edited}<span class="marke"
-                                        >bearbeitet</span
-                                    >{/if}
-                                {#if m.deleted}<span class="marke rot"
-                                        >später gelöscht</span
-                                    >{/if}
-                            </div>
-                            {#if m.content}
-                                <p class="text">{erwaehnungen(m.content, namen)}</p>
-                            {/if}
-                            {#each m.embeds ?? [] as e, ei (ei)}
-                                <div class="embed">
-                                    {#if e.author}<div class="e-leise">
-                                            {e.author}
-                                        </div>{/if}
-                                    {#if e.title}
-                                        <div class="e-titel">
-                                            {#if webadresse(e.url)}
-                                                <a
-                                                    href={webadresse(e.url)}
-                                                    target="_blank"
-                                                    rel="noreferrer">{e.title}</a
-                                                >
-                                            {:else}{e.title}{/if}
-                                        </div>
-                                    {/if}
-                                    {#if e.description}
-                                        <p class="text">
-                                            {erwaehnungen(e.description, namen)}
-                                        </p>
-                                    {/if}
-                                    {#each e.fields ?? [] as f, fi (fi)}
-                                        <div class="e-feld">
-                                            <b>{f.name}</b>
-                                            <p class="text">
-                                                {erwaehnungen(f.value, namen)}
-                                            </p>
-                                        </div>
-                                    {/each}
-                                    {#each [e.image, e.thumbnail] as bild, bi (bi)}
-                                        {#if webadresse(bild)}
-                                            <a
-                                                class="anhang"
-                                                href={webadresse(bild)}
-                                                target="_blank"
-                                                rel="noreferrer">Bild im Embed</a
-                                            >
-                                        {/if}
-                                    {/each}
-                                    {#if e.footer}<div class="e-leise e-fuss">
-                                            {e.footer}
-                                        </div>{/if}
-                                </div>
-                            {/each}
-                            {#each m.attachments as a (a.filename + a.url)}
-                                {#if a.url && a.content_type?.startsWith('image/')}
-                                    <a
-                                        href={a.url}
-                                        target="_blank"
-                                        rel="noreferrer"
+                    {#each verlauf as z, i (i)}
+                        {@const m = z.m}
+                        {#if z.tag}
+                            <div class="tageszeile"><span>{z.tag}</span></div>
+                        {/if}
+                        <article class="msg" class:mit-kopf={z.kopf} class:geloescht={m.deleted}>
+                            <div class="msg-links">
+                                {#if z.kopf}
+                                    <span
+                                        class="avatar"
+                                        style="--h: {farbton(m.author_id, m.author_name)}"
+                                        aria-hidden="true">{initiale(m.author_name)}</span
                                     >
-                                        <img
-                                            class="anhang-bild"
-                                            src={a.url}
-                                            alt={a.filename}
-                                            loading="lazy"
-                                        />
-                                    </a>
-                                {:else if a.url}
-                                    <a
-                                        class="anhang"
-                                        href={a.url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    >
-                                        {a.filename}
-                                        <span>{groesse(a.size)}</span>
-                                    </a>
                                 {:else}
-                                    <span class="anhang fehlt">
-                                        {a.filename} — Link nicht abrufbar
-                                    </span>
+                                    <time class="mono nebenzeit">{uhr(m.sent_at)}</time>
                                 {/if}
-                            {/each}
+                            </div>
+                            <div class="msg-inhalt">
+                                {#if z.kopf}
+                                    <div class="msg-kopf">
+                                        <span class="autor">{m.author_name}</span>
+                                        {#if m.bot}<span class="bot">Bot</span>{/if}
+                                        <time class="mono">{uhr(m.sent_at)}</time>
+                                        {#if m.edited}<span class="marke">bearbeitet</span>{/if}
+                                        {#if m.deleted}<span class="marke rot">später gelöscht</span>{/if}
+                                    </div>
+                                {:else if m.edited || m.deleted}
+                                    <div class="msg-kopf">
+                                        {#if m.edited}<span class="marke">bearbeitet</span>{/if}
+                                        {#if m.deleted}<span class="marke rot">später gelöscht</span>{/if}
+                                    </div>
+                                {/if}
+                                {#if m.content}
+                                    <p class="text">{@html formatiere(erwaehnungen(m.content, namen))}</p>
+                                {/if}
+                                {#each m.embeds ?? [] as e, ei (ei)}
+                                    <div class="embed">
+                                        {#if e.author}<div class="e-leise">{e.author}</div>{/if}
+                                        {#if e.title}
+                                            <div class="e-titel">
+                                                {#if webadresse(e.url)}
+                                                    <a href={webadresse(e.url)} target="_blank" rel="noreferrer">{e.title}</a>
+                                                {:else}{e.title}{/if}
+                                            </div>
+                                        {/if}
+                                        {#if e.description}
+                                            <p class="text">{@html formatiere(erwaehnungen(e.description, namen))}</p>
+                                        {/if}
+                                        {#each e.fields ?? [] as f, fi (fi)}
+                                            <div class="e-feld">
+                                                <b>{f.name}</b>
+                                                <p class="text">{@html formatiere(erwaehnungen(f.value, namen))}</p>
+                                            </div>
+                                        {/each}
+                                        {#each [e.image, e.thumbnail] as bild, bi (bi)}
+                                            {#if webadresse(bild)}
+                                                <a class="anhang" href={webadresse(bild)} target="_blank" rel="noreferrer">Bild im Embed</a>
+                                            {/if}
+                                        {/each}
+                                        {#if e.footer}<div class="e-leise e-fuss">{e.footer}</div>{/if}
+                                    </div>
+                                {/each}
+                                {#each m.attachments as a (a.filename + a.url)}
+                                    {#if a.url && a.content_type?.startsWith('image/')}
+                                        <a href={a.url} target="_blank" rel="noreferrer">
+                                            <img class="anhang-bild" src={a.url} alt={a.filename} loading="lazy" />
+                                        </a>
+                                    {:else if a.url}
+                                        <a class="anhang" href={a.url} target="_blank" rel="noreferrer">
+                                            {a.filename}
+                                            <span class="mono">{groesse(a.size)}</span>
+                                        </a>
+                                    {:else}
+                                        <span class="anhang fehlt">{a.filename} — Link nicht abrufbar</span>
+                                    {/if}
+                                {/each}
+                            </div>
                         </article>
                     {/each}
                 </div>
@@ -480,249 +567,177 @@
         {:else}
             <!-- Übersicht -->
             {#if reiter !== 'verwaltung' && stats?.visible}
-                <div class="kennzahlen">
+                <div class="bereich kennzahlen">
                     <div class="zahl">
-                        <span class="wert">{stats.open}</span>
+                        <span class="wert mono">{stats.open}</span>
                         <span class="name">offen</span>
                     </div>
-                    <div class="zahl" class:warnung={(stats.unclaimed ?? 0) > 0}>
-                        <span class="wert">{stats.unclaimed}</span>
+                    <div class="zahl" class:wichtig={(stats.unclaimed ?? 0) > 0}>
+                        <span class="wert mono">{stats.unclaimed}</span>
                         <span class="name">unbeansprucht</span>
                     </div>
                     <div class="zahl">
-                        <span class="wert">{stats.closed}</span>
+                        <span class="wert mono">{stats.closed}</span>
                         <span class="name">geschlossen</span>
                     </div>
                     <div class="zahl">
-                        <span class="wert">{stats.legacy}</span>
+                        <span class="wert mono">{stats.legacy}</span>
                         <span class="name">aus Ticket Tool</span>
                     </div>
                 </div>
+            {/if}
 
-                {#if (stats.per_day ?? []).length > 0}
-                    <section class="block">
-                        <h3>Eröffnet in den letzten 30 Tagen</h3>
-                        <div class="kurve">
-                            {#each stats.per_day ?? [] as tag (tag.day)}
-                                <div
-                                    class="balken"
-                                    title="{tag.day}: {tag.count}"
-                                >
-                                    <div
-                                        class="fuellung"
-                                        style="height: {(tag.count / spitze) *
-                                            100}%"
-                                    ></div>
-                                    <span class="tag">{datum(tag.day)}</span>
-                                </div>
-                            {/each}
-                        </div>
-                    </section>
+            <div class="reiter viele" role="tablist">
+                {#if !nurVerwaltung}
+                    <button role="tab" aria-selected={reiter === 'offen'} class:aktiv={reiter === 'offen'} on:click={() => reiterWechseln('offen')}>Offen</button>
+                    <button role="tab" aria-selected={reiter === 'alle'} class:aktiv={reiter === 'alle'} on:click={() => reiterWechseln('alle')}>Alle</button>
+                    <button role="tab" aria-selected={reiter === 'altdaten'} class:aktiv={reiter === 'altdaten'} on:click={() => reiterWechseln('altdaten')}>Aus Ticket Tool</button>
                 {/if}
-            {/if}
+                {#if darfVerwalten}
+                    <button role="tab" aria-selected={reiter === 'verwaltung'} class:aktiv={reiter === 'verwaltung'} on:click={() => reiterWechseln('verwaltung')}>Verwaltung</button>
+                {/if}
+            </div>
 
-            {#if reiter !== 'verwaltung' && panels.length > 0}
-                <section class="block">
-                    <h3>Bereiche</h3>
-                    <div class="panel-gitter">
-                        {#each panels as p (p.id)}
-                            <div class="panel" class:still={!p.active}>
-                                <span class="panel-name">{p.name}</span>
-                                <span class="panel-zahlen">
-                                    <b>{p.open}</b> offen · {p.total} gesamt
-                                </span>
-                                {#if !p.active}
-                                    <span class="panel-marke">stillgelegt</span>
-                                {/if}
-                            </div>
-                        {/each}
-                    </div>
-                </section>
-            {/if}
-
-            <section class="block">
-                <div class="reiter">
-                    {#if !nurVerwaltung}
-                        <button
-                            class:aktiv={reiter === 'offen'}
-                            on:click={() => reiterWechseln('offen')}>Offen</button
-                        >
-                        <button
-                            class:aktiv={reiter === 'alle'}
-                            on:click={() => reiterWechseln('alle')}>Alle</button
-                        >
-                        <button
-                            class:aktiv={reiter === 'altdaten'}
-                            on:click={() => reiterWechseln('altdaten')}
-                            >Aus Ticket Tool</button
-                        >
-                    {/if}
-                    {#if darfVerwalten}
-                        <button
-                            class:aktiv={reiter === 'verwaltung'}
-                            on:click={() => reiterWechseln('verwaltung')}
-                            >Verwaltung</button
-                        >
-                    {/if}
-
-                    {#if reiter !== 'altdaten' && reiter !== 'verwaltung'}
-                        <form class="suche" on:submit|preventDefault={suchen}>
-                            <input
-                                type="search"
-                                placeholder="Kanalname oder Discord-ID"
-                                bind:value={sucheEntwurf}
-                            />
-                            <button type="submit">Suchen</button>
-                        </form>
-                    {/if}
-                </div>
-
+            <div class="bereich">
                 {#if reiter === 'verwaltung' && guild}
                     <TicketVerwaltung {apiBaseUrl} guildId={guild.id} {theme} />
                 {:else if reiter === 'altdaten'}
-                    <p class="hinweis">
-                        Diese Transcripts stammen aus Ticket Tool und liegen
-                        weiterhin als Datei im jeweiligen Log-Kanal. Der Bot
-                        führt nur ein Verzeichnis darüber — der Link geht direkt
-                        zur Nachricht in Discord.
+                    <p class="hinweis kurz">
+                        Diese Transcripts stammen aus Ticket Tool und liegen weiterhin als Datei im
+                        jeweiligen Log-Kanal. Der Bot führt nur ein Verzeichnis darüber — der Link geht
+                        direkt zur Nachricht in Discord.
                     </p>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Ticket</th>
-                                <th>Bereich</th>
-                                <th>Geschlossen</th>
-                                <th>Größe</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                    {#if altdaten.length > 0}
+                        <ul class="liste">
                             {#each altdaten as z (z.log_message_id)}
-                                <tr>
-                                    <td class="stark">{z.ticket_name}</td>
-                                    <td>{z.panel ?? '—'}</td>
-                                    <td>{zeit(z.closed_at)}</td>
-                                    <td>{groesse(z.size)}</td>
-                                    <td
-                                        ><a
-                                            href={altdatenLink(z)}
-                                            target="_blank"
-                                            rel="noreferrer">öffnen ↗</a
-                                        ></td
-                                    >
-                                </tr>
+                                <li class="tz alt">
+                                    <a class="tz-haupt" href={altdatenLink(z)} target="_blank" rel="noreferrer">
+                                        <span class="tz-titel">{z.ticket_name}</span>
+                                        <span class="tz-bereich">{z.panel ?? '—'}</span>
+                                        <span class="tz-zeit mono">{zeit(z.closed_at)}</span>
+                                        <span class="tz-groesse mono">{groesse(z.size)}</span>
+                                        <span class="tz-pfeil" aria-hidden="true">↗</span>
+                                    </a>
+                                </li>
                             {/each}
-                        </tbody>
-                    </table>
-                    {#if altdaten.length === 0}
+                        </ul>
+                    {:else}
                         <p class="hinweis">Nichts gefunden.</p>
                     {/if}
                 {:else}
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Ticket</th>
-                                <th>Bereich</th>
-                                <th>Eröffner</th>
-                                <th>Betreut von</th>
-                                <th>Geöffnet</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                    <form class="suche" on:submit|preventDefault={suchen}>
+                        <label class="feld">
+                            <span class="etikett">Suche</span>
+                            <input type="search" placeholder="Kanalname oder Discord-ID" bind:value={sucheEntwurf} />
+                        </label>
+                        <button class="knopf zweit klein" type="submit">Suchen</button>
+                    </form>
+
+                    {#if zeilen.length > 0}
+                        <ul class="liste">
                             {#each zeilen as z (z.id)}
-                                <tr
-                                    class="klickbar"
-                                    on:click={() => oeffnen(z.id)}
-                                >
-                                    <td class="stark">
-                                        {z.channel_name}
-                                        {#if z.status !== 'open'}
-                                            <span class="marke"
-                                                >{z.status === 'deleted'
-                                                    ? 'gelöscht'
-                                                    : 'geschlossen'}</span
-                                            >
-                                        {/if}
-                                    </td>
-                                    <td>{z.panel ?? '—'}</td>
-                                    <td>{z.owner_name ?? z.owner_id}</td>
-                                    <td>
-                                        {#if z.claimed_by}
-                                            {z.claimed_by_name ?? z.claimed_by}
-                                        {:else}
-                                            <span class="offen">niemand</span>
-                                        {/if}
-                                    </td>
-                                    <td>{zeit(z.opened_at)}</td>
-                                    <td>
-                                        <a
-                                            href={discordLink(z.channel_id)}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            on:click|stopPropagation
-                                            >Discord ↗</a
-                                        >
-                                    </td>
-                                </tr>
+                                <li class="tz">
+                                    <button class="tz-haupt" on:click={() => oeffnen(z.id)}>
+                                        <span class="tz-titel">
+                                            <b>{z.channel_name}</b>
+                                            <span class="tz-sub">
+                                                {z.owner_name ?? z.owner_id}
+                                                {#if z.status === 'open'}
+                                                    ·
+                                                    {#if z.claimed_by}
+                                                        betreut von {z.claimed_by_name ?? z.claimed_by}
+                                                    {:else}
+                                                        <span class="eis">niemand zuständig</span>
+                                                    {/if}
+                                                {/if}
+                                            </span>
+                                        </span>
+                                        <span class="tz-bereich">{z.panel ?? '—'}</span>
+                                        <span class="tz-status" class:eis={z.status === 'open'}>{statusText(z.status)}</span>
+                                        <span class="tz-zeit mono">{zeit(z.opened_at)}</span>
+                                    </button>
+                                    <a
+                                        class="tz-dc"
+                                        href={discordLink(z.channel_id)}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        aria-label="{z.channel_name} in Discord öffnen">↗</a
+                                    >
+                                </li>
                             {/each}
-                        </tbody>
-                    </table>
-                    {#if zeilen.length === 0}
+                        </ul>
+                    {:else}
                         <p class="hinweis">
-                            {suche
-                                ? 'Nichts gefunden.'
-                                : 'Hier ist gerade nichts offen.'}
+                            {suche ? 'Nichts gefunden.' : reiter === 'offen' ? 'Gerade ist nichts offen.' : 'Noch keine Tickets.'}
                         </p>
                     {/if}
                 {/if}
 
                 {#if reiter !== 'verwaltung' && seitenZahl > 1}
                     <div class="blaettern">
-                        <button
-                            disabled={aktuelleSeite === 0}
-                            on:click={() => blaettern(-1)}>← Zurück</button
-                        >
-                        <span>Seite {aktuelleSeite + 1} von {seitenZahl}</span>
-                        <button
-                            disabled={aktuelleSeite + 1 >= seitenZahl}
-                            on:click={() => blaettern(1)}>Weiter →</button
-                        >
+                        <button class="knopf zweit klein" disabled={aktuelleSeite === 0} on:click={() => blaettern(-1)}>← Zurück</button>
+                        <span class="mono">{aktuelleSeite + 1} / {seitenZahl}</span>
+                        <button class="knopf zweit klein" disabled={aktuelleSeite + 1 >= seitenZahl} on:click={() => blaettern(1)}>Weiter →</button>
                     </div>
                 {/if}
-            </section>
+            </div>
+
+            {#if reiter !== 'verwaltung' && reiter !== 'altdaten'}
+                {#if panels.length > 0}
+                    <section class="bereich auswertung">
+                        <h2>Bereiche</h2>
+                        <ul class="liste">
+                            {#each panels as p (p.id)}
+                                <li class="panelzeile" class:still={!p.active}>
+                                    <span class="panel-name">{p.name}{#if !p.active}<span class="leise"> · stillgelegt</span>{/if}</span>
+                                    <span class="mono leise"><b class="offen-zahl">{p.open}</b> offen · {p.total} gesamt</span>
+                                </li>
+                            {/each}
+                        </ul>
+                    </section>
+                {/if}
+
+                {#if stats?.visible && (stats.per_day ?? []).length > 0}
+                    <section class="bereich auswertung">
+                        <h2>Eröffnet in den letzten 30 Tagen</h2>
+                        <div class="kurve">
+                            {#each stats.per_day ?? [] as tag (tag.day)}
+                                <div class="balken" title="{tag.day}: {tag.count}">
+                                    <div class="fuellung" style="height: {(tag.count / spitze) * 100}%"></div>
+                                    <span class="tag mono">{datum(tag.day)}</span>
+                                </div>
+                            {/each}
+                        </div>
+                    </section>
+                {/if}
+            {/if}
         {/if}
 
         {#if detailLaedt}
-            <div class="mitte"><div class="spinner"></div></div>
+            <div class="mitte"><div class="spinner" aria-label="Lädt"></div></div>
         {/if}
     {/if}
 </div>
 
 <style>
     .tickets-page {
-        min-height: 100vh;
-        padding: 2rem 1.5rem 4rem;
-        max-width: 1200px;
-        margin: 0 auto;
-        color: #dcddde;
+        min-height: 60vh;
+        padding-bottom: 96px;
     }
-    .tickets-page.light {
-        color: #2e3338;
+    .bereich {
+        padding: 24px var(--rand) 0;
     }
-
     .mitte {
         display: flex;
         justify-content: center;
         align-items: center;
-        min-height: 300px;
+        min-height: 240px;
     }
-
     .spinner {
-        width: 40px;
-        height: 40px;
-        border: 3px solid rgba(88, 101, 242, 0.15);
-        border-left-color: #5865f2;
+        width: 32px;
+        height: 32px;
+        border: 3px solid var(--linie);
+        border-top-color: var(--akzent);
         border-radius: 50%;
         animation: dreh 1s linear infinite;
     }
@@ -731,87 +746,33 @@
             transform: rotate(360deg);
         }
     }
-
-    .karte-leer {
-        text-align: center;
-        max-width: 460px;
-        padding: 2.5rem;
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 14px;
-    }
-    .tickets-page.light .karte-leer {
-        background: #fff;
-        border-color: #e2e8f0;
-    }
-    .karte-leer .icon {
-        font-size: 2.5rem;
-        margin-bottom: 0.75rem;
-    }
-    .karte-leer h2 {
-        margin: 0 0 0.5rem;
-        font-size: 1.35rem;
-    }
-    .karte-leer p {
-        color: #9aa0a6;
-        line-height: 1.55;
-        margin: 0 0 1.25rem;
-    }
-
-    .knopf,
-    .klein {
-        background: #5865f2;
-        color: #fff;
-        border: none;
-        border-radius: 8px;
-        padding: 0.7rem 1.4rem;
-        font-weight: 600;
-        cursor: pointer;
-    }
-    .knopf:hover,
-    .klein:hover {
-        background: #4752c4;
-    }
-    .klein {
-        padding: 0.35rem 0.8rem;
-        font-size: 0.85rem;
-        margin-left: 0.75rem;
-    }
-
-    .kopf {
+    .fehlerzeile {
         display: flex;
-        flex-wrap: wrap;
-        gap: 1rem;
+        align-items: center;
         justify-content: space-between;
-        align-items: flex-start;
-        margin-bottom: 1.75rem;
-    }
-    .kopf h1 {
+        gap: 12px;
         margin: 0;
-        font-size: 2rem;
-    }
-    .unter {
-        margin: 0.35rem 0 0;
-        color: #9aa0a6;
-        font-size: 0.92rem;
     }
 
+    /* --- Serverwahl -------------------------------------------------- */
     .server-wahl {
         display: flex;
-        gap: 0.5rem;
+        gap: 8px;
         flex-wrap: wrap;
     }
     .server {
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 0.5rem;
-        padding: 0.5rem 0.9rem;
-        border-radius: 10px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        background: rgba(255, 255, 255, 0.03);
-        color: inherit;
-        cursor: pointer;
-        font-size: 0.9rem;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 999px;
+        box-shadow: inset 0 0 0 1px var(--rahmen);
+        color: var(--leise);
+        font-size: 0.9375rem;
+    }
+    .server:hover {
+        color: var(--text);
     }
     .server img {
         width: 22px;
@@ -819,74 +780,201 @@
         border-radius: 50%;
     }
     .server.aktiv {
-        border-color: #5865f2;
-        background: rgba(88, 101, 242, 0.15);
-    }
-    .tickets-page.light .server {
-        background: #fff;
-        border-color: #e2e8f0;
+        color: var(--text);
+        box-shadow: inset 0 0 0 2px var(--akzent);
+        background: rgba(0, 207, 255, 0.06);
     }
 
-    .fehler {
-        background: rgba(237, 66, 69, 0.12);
-        border: 1px solid rgba(237, 66, 69, 0.4);
-        color: #ff9a9c;
-        padding: 0.85rem 1rem;
-        border-radius: 10px;
-        margin-bottom: 1.5rem;
-    }
-
+    /* --- Kennzahlen: Zahl groß, Etikett klein, nur Haarlinien -------- */
     .kennzahlen {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: 1rem;
-        margin-bottom: 1.75rem;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        padding-bottom: 24px;
     }
     .zahl {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        padding: 1.1rem 1.25rem;
         display: flex;
         flex-direction: column;
-        gap: 0.2rem;
+        gap: 4px;
+        padding: 0 16px;
+        border-left: 1px solid var(--linie);
     }
-    .tickets-page.light .zahl {
-        background: #fff;
-        border-color: #e2e8f0;
-    }
-    .zahl.warnung {
-        border-color: rgba(250, 166, 26, 0.5);
+    .zahl:first-child {
+        border-left: 0;
+        padding-left: 0;
     }
     .zahl .wert {
-        font-size: 1.9rem;
-        font-weight: 700;
+        font-size: var(--t-zahl);
         line-height: 1;
+        letter-spacing: -0.02em;
+    }
+    .zahl.wichtig .wert {
+        color: var(--eis);
     }
     .zahl .name {
-        color: #9aa0a6;
-        font-size: 0.85rem;
+        color: var(--leise);
+        font-size: var(--t-s);
     }
 
-    .block {
-        margin-bottom: 2rem;
+    /* --- Reiter: Grundstil bringt .reiter mit ------------------------ */
+    .tickets-page :global(.reiter) {
+        margin-top: 8px;
     }
-    .block h3 {
-        margin: 0 0 0.85rem;
-        font-size: 1.05rem;
-        color: #b9bbbe;
+
+    /* --- Suche ------------------------------------------------------- */
+    .suche {
+        display: flex;
+        align-items: flex-end;
+        gap: 16px;
+        margin-bottom: 8px;
+    }
+    .suche .feld {
+        flex: 1;
+        min-width: 0;
+        padding: 8px 0;
+    }
+    .suche input {
+        font-size: 1.0625rem;
+    }
+    .suche .knopf {
+        margin-bottom: 8px;
+    }
+    .kurz {
+        padding-top: 0;
+        max-width: 76ch;
+    }
+
+    /* --- Ticketliste wie ein Posteingang ----------------------------- */
+    .tz {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 44px;
+        align-items: center;
+        border-bottom: 1px solid var(--linie);
+    }
+    .tz.alt {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .tz-haupt {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 180px 110px 150px;
+        gap: 16px;
+        align-items: center;
+        min-height: 64px;
+        padding: 12px 12px;
+        margin: 0 -12px;
+        text-align: left;
+        border-radius: var(--radius);
+        transition: background var(--t-base) var(--ease);
+    }
+    .tz.alt .tz-haupt {
+        grid-template-columns: minmax(0, 1fr) 180px 150px 80px 20px;
+    }
+    .tz-haupt:hover {
+        background: rgba(255, 255, 255, 0.04);
+    }
+    .tz-titel {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
         font-weight: 600;
     }
-    .tickets-page.light .block h3 {
-        color: #475569;
+    .tz.alt .tz-titel {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+    .tz-titel b {
+        font-size: 1.0625rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+    .tz-sub {
+        font-weight: 400;
+        font-size: var(--t-s);
+        color: var(--leise);
+    }
+    .tz-bereich,
+    .tz-status,
+    .tz-groesse {
+        font-size: 0.9375rem;
+        color: var(--leise);
+        overflow-wrap: anywhere;
+    }
+    .tz-status.eis {
+        color: var(--eis);
+    }
+    .tz-zeit {
+        color: var(--leise);
+        text-align: right;
+    }
+    .tz-groesse {
+        text-align: right;
+    }
+    .tz-pfeil {
+        color: var(--leise);
+    }
+    .tz-dc {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        color: var(--leise);
+    }
+    .tz-dc:hover {
+        color: var(--akzent);
+    }
+    .hinweis {
+        padding: 24px 0;
+    }
+
+    .blaettern {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        margin-top: 24px;
+        color: var(--leise);
+    }
+    .blaettern .knopf:disabled {
+        opacity: 0.35;
+        pointer-events: none;
+    }
+
+    /* --- Auswertung unter der Liste ---------------------------------- */
+    .auswertung {
+        padding-top: 64px;
+    }
+    .auswertung h2 {
+        font-size: var(--t-l);
+        font-weight: 600;
+        margin-bottom: 16px;
+    }
+    .panelzeile {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        align-items: center;
+        min-height: 48px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--linie);
+    }
+    .panelzeile.still .panel-name {
+        color: var(--leise);
+    }
+    .panel-name {
+        font-weight: 500;
+    }
+    .offen-zahl {
+        color: var(--eis);
+        font-weight: 400;
     }
 
     .kurve {
         display: flex;
         align-items: flex-end;
         gap: 3px;
-        height: 130px;
-        padding-bottom: 1.4rem;
+        height: 120px;
+        padding-bottom: 24px;
         position: relative;
     }
     .balken {
@@ -895,21 +983,22 @@
         display: flex;
         align-items: flex-end;
         position: relative;
-        min-width: 6px;
+        min-width: 4px;
     }
     .fuellung {
         width: 100%;
-        background: linear-gradient(180deg, #5865f2, #3c45a5);
-        border-radius: 3px 3px 0 0;
+        background: var(--eis);
+        opacity: 0.7;
+        border-radius: 2px 2px 0 0;
         min-height: 2px;
     }
     .balken .tag {
         position: absolute;
-        bottom: -1.25rem;
+        bottom: -22px;
         left: 50%;
         transform: translateX(-50%);
-        font-size: 0.62rem;
-        color: #72767d;
+        font-size: 0.6875rem;
+        color: var(--leise);
         white-space: nowrap;
     }
     /* Bei 30 Balken überlappen die Beschriftungen — nur jede fünfte zeigen. */
@@ -917,340 +1006,282 @@
         display: none;
     }
 
-    .panel-gitter {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-        gap: 0.75rem;
-    }
-    .panel {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 10px;
-        padding: 0.8rem 1rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-    }
-    .tickets-page.light .panel {
-        background: #fff;
-        border-color: #e2e8f0;
-    }
-    .panel.still {
-        opacity: 0.55;
-    }
-    .panel-name {
-        font-weight: 600;
-    }
-    .panel-zahlen {
-        font-size: 0.85rem;
-        color: #9aa0a6;
-    }
-    .panel-marke {
-        font-size: 0.7rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: #72767d;
-    }
-
-    .reiter {
-        display: flex;
-        gap: 0.5rem;
-        align-items: center;
-        flex-wrap: wrap;
-        margin-bottom: 1rem;
-    }
-    .reiter > button {
-        padding: 0.5rem 1rem;
-        border-radius: 8px;
-        border: 1px solid transparent;
-        background: rgba(255, 255, 255, 0.04);
-        color: #b9bbbe;
-        cursor: pointer;
-        font-size: 0.9rem;
-    }
-    .reiter > button.aktiv {
-        background: rgba(88, 101, 242, 0.18);
-        border-color: #5865f2;
-        color: #fff;
-    }
-    .tickets-page.light .reiter > button.aktiv {
-        color: #1e293b;
-    }
-
-    .suche {
-        margin-left: auto;
-        display: flex;
-        gap: 0.4rem;
-    }
-    .suche input {
-        padding: 0.5rem 0.75rem;
-        border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        background: rgba(0, 0, 0, 0.25);
-        color: inherit;
-        min-width: 220px;
-    }
-    .tickets-page.light .suche input {
-        background: #fff;
-        border-color: #cbd5e1;
-    }
-    .suche button {
-        padding: 0.5rem 0.9rem;
-        border-radius: 8px;
-        border: none;
-        background: #5865f2;
-        color: #fff;
-        cursor: pointer;
-    }
-
-    table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.9rem;
-    }
-    th {
-        text-align: left;
-        padding: 0.6rem 0.75rem;
-        color: #72767d;
-        font-weight: 600;
-        font-size: 0.78rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    td {
-        padding: 0.7rem 0.75rem;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    }
-    .tickets-page.light td {
-        border-bottom-color: #eef2f7;
-    }
-    tr.klickbar {
-        cursor: pointer;
-    }
-    tr.klickbar:hover td {
-        background: rgba(88, 101, 242, 0.08);
-    }
-    .stark {
-        font-weight: 600;
-    }
-    .offen {
-        color: #faa61a;
-    }
-    td a,
-    .discord {
-        color: #5865f2;
-        text-decoration: none;
-    }
-    td a:hover,
-    .discord:hover {
-        text-decoration: underline;
-    }
-
-    .marke {
-        font-size: 0.68rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: #72767d;
-        margin-left: 0.4rem;
-    }
-    .marke.rot {
-        color: #ed4245;
-    }
-
-    .hinweis {
-        color: #9aa0a6;
-        font-size: 0.9rem;
-        line-height: 1.55;
-        margin: 1rem 0;
-    }
-
-    .blaettern {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 1rem;
-        margin-top: 1.25rem;
-        font-size: 0.85rem;
-        color: #9aa0a6;
-    }
-    .blaettern button {
-        padding: 0.4rem 0.9rem;
-        border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        background: transparent;
-        color: inherit;
-        cursor: pointer;
-    }
-    .blaettern button:disabled {
-        opacity: 0.35;
-        cursor: default;
-    }
-
-    .zurueck {
-        background: none;
-        border: none;
-        color: #5865f2;
-        cursor: pointer;
-        padding: 0;
-        font-size: 0.9rem;
-        margin-bottom: 1rem;
-    }
-
+    /* --- Verlauf ----------------------------------------------------- */
     .verlauf-kopf {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        padding: 1.25rem;
-        margin-bottom: 1.5rem;
+        padding-top: 24px;
+        padding-bottom: 24px;
+        border-bottom: 1px solid var(--linie);
     }
-    .tickets-page.light .verlauf-kopf {
-        background: #fff;
-        border-color: #e2e8f0;
+    .zurueck {
+        margin-left: -8px;
+        padding: 0 8px;
     }
     .verlauf-kopf h2 {
-        margin: 0 0 0.9rem;
-        font-size: 1.3rem;
+        font-size: var(--t-xl);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        margin: 8px 0 16px;
+        overflow-wrap: anywhere;
     }
     .verlauf-kopf dl {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-        gap: 0.85rem;
-        margin: 0 0 1rem;
+        gap: 16px 24px;
+        margin-bottom: 8px;
     }
     .verlauf-kopf dt {
-        color: #72767d;
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
+        color: var(--leise);
+        font-size: var(--t-s);
     }
     .verlauf-kopf dd {
-        margin: 0.15rem 0 0;
-        font-weight: 500;
+        margin: 2px 0 0;
     }
 
     .nachrichten {
+        padding: 16px 0 0;
+        max-width: 900px;
+    }
+    .tageszeile {
         display: flex;
-        flex-direction: column;
-        gap: 0.9rem;
+        align-items: center;
+        gap: 16px;
+        margin: 24px var(--rand) 8px;
+        color: var(--leise);
+        font-size: 0.8125rem;
+    }
+    .tageszeile::before,
+    .tageszeile::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--linie);
     }
     .msg {
-        padding: 0.75rem 0.9rem;
-        border-radius: 10px;
-        background: rgba(255, 255, 255, 0.02);
-        border-left: 3px solid rgba(88, 101, 242, 0.5);
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr);
+        gap: 16px;
+        padding: 2px var(--rand);
     }
-    .tickets-page.light .msg {
-        background: #fff;
-        border: 1px solid #eef2f7;
-        border-left: 3px solid rgba(88, 101, 242, 0.5);
+    .msg.mit-kopf {
+        margin-top: 16px;
+        padding-top: 4px;
     }
-    .msg.geloescht {
+    .msg:hover {
+        background: rgba(255, 255, 255, 0.025);
+    }
+    .msg.geloescht .msg-inhalt {
         opacity: 0.6;
-        border-left-color: #ed4245;
+    }
+    .msg-links {
+        display: flex;
+        justify-content: center;
+    }
+    .avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 1.0625rem;
+        color: var(--text);
+        background: hsl(var(--h) 28% 26%);
+    }
+    .nebenzeit {
+        visibility: hidden;
+        font-size: 0.6875rem;
+        color: var(--leise);
+        line-height: 1.55;
+    }
+    .msg:hover .nebenzeit {
+        visibility: visible;
     }
     .msg-kopf {
         display: flex;
         align-items: baseline;
-        gap: 0.5rem;
+        gap: 8px;
         flex-wrap: wrap;
-        margin-bottom: 0.3rem;
     }
     .autor {
         font-weight: 600;
     }
     .bot {
-        font-size: 0.62rem;
-        background: #5865f2;
-        color: #fff;
-        padding: 0.05rem 0.3rem;
+        font-size: 0.6875rem;
+        padding: 0 6px;
         border-radius: 4px;
-        text-transform: uppercase;
+        box-shadow: inset 0 0 0 1px var(--rahmen);
+        color: var(--leise);
     }
     .msg-kopf time {
         font-size: 0.75rem;
-        color: #72767d;
+        color: var(--leise);
+    }
+    .marke {
+        font-size: 0.75rem;
+        color: var(--leise);
+    }
+    .marke.rot {
+        color: #ffb4a8;
     }
     .text {
-        margin: 0;
         white-space: pre-wrap;
-        word-break: break-word;
+        overflow-wrap: anywhere;
         line-height: 1.5;
+        font-size: 0.9375rem;
+    }
+    .text :global(a) {
+        color: var(--akzent);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+    .text :global(code) {
+        font-family: Mono, monospace;
+        font-size: 0.85em;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: var(--fl);
+        box-shadow: inset 0 0 0 1px var(--linie);
+    }
+    .text :global(pre) {
+        font-family: Mono, monospace;
+        font-size: 0.8125rem;
+        margin: 4px 0;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: var(--fl);
+        box-shadow: inset 0 0 0 1px var(--linie);
+        overflow-x: auto;
+        white-space: pre;
     }
 
     .embed {
-        margin-top: 0.4rem;
-        padding: 0.55rem 0.75rem;
+        margin-top: 8px;
+        padding: 8px 16px 12px;
         max-width: 560px;
         border-radius: 8px;
-        background: rgba(255, 255, 255, 0.03);
-        border-left: 3px solid rgba(88, 101, 242, 0.35);
-        font-size: 0.92rem;
-    }
-    .tickets-page.light .embed {
-        background: #f7f9fc;
+        background: var(--fl);
+        border-left: 3px solid var(--rahmen);
+        font-size: 0.9375rem;
     }
     .e-leise {
-        font-size: 0.75rem;
-        color: #72767d;
+        font-size: 0.8125rem;
+        color: var(--leise);
     }
     .e-titel {
         font-weight: 600;
-        margin: 0.1rem 0;
+        margin: 2px 0;
     }
     .e-titel a {
-        color: inherit;
+        color: var(--akzent);
     }
     .e-feld {
-        margin-top: 0.4rem;
+        margin-top: 8px;
     }
     .e-feld b {
-        font-size: 0.8rem;
+        font-size: 0.875rem;
     }
     .e-fuss {
-        margin-top: 0.4rem;
+        margin-top: 8px;
     }
 
     .anhang-bild {
         max-width: min(100%, 420px);
         border-radius: 8px;
-        margin-top: 0.5rem;
-        display: block;
+        margin-top: 8px;
     }
     .anhang {
-        display: inline-block;
-        margin-top: 0.5rem;
-        padding: 0.4rem 0.7rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        margin-top: 8px;
+        padding: 0 16px;
         border-radius: 8px;
-        background: rgba(88, 101, 242, 0.1);
-        color: #5865f2;
-        font-size: 0.85rem;
-        text-decoration: none;
+        box-shadow: inset 0 0 0 1px var(--linie);
+        color: var(--akzent);
+        font-size: 0.875rem;
+    }
+    .anhang:hover {
+        box-shadow: inset 0 0 0 1px var(--rahmen);
     }
     .anhang span {
-        color: #72767d;
-        margin-left: 0.4rem;
+        color: var(--leise);
     }
     .anhang.fehlt {
-        background: rgba(255, 255, 255, 0.04);
-        color: #72767d;
+        color: var(--leise);
     }
 
-    @media (max-width: 720px) {
-        .suche {
-            margin-left: 0;
-            width: 100%;
+    @media (max-width: 860px) {
+        .tz-haupt {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas:
+                'titel zeit'
+                'bereich status';
+            gap: 4px 16px;
         }
-        .suche input {
-            flex: 1;
-            min-width: 0;
+        .tz-titel {
+            grid-area: titel;
         }
-        table {
-            font-size: 0.82rem;
+        .tz-zeit {
+            grid-area: zeit;
+            align-self: start;
+            font-size: 0.75rem;
         }
-        th:nth-child(4),
-        td:nth-child(4) {
+        .tz-bereich {
+            grid-area: bereich;
+            font-size: 0.875rem;
+        }
+        .tz-status {
+            grid-area: status;
+            text-align: right;
+            font-size: 0.875rem;
+        }
+        .tz.alt .tz-haupt {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas:
+                'titel zeit'
+                'bereich groesse';
+        }
+        .tz-groesse {
+            grid-area: groesse;
+        }
+        .tz-pfeil {
             display: none;
+        }
+    }
+    @media (max-width: 560px) {
+        .kennzahlen {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            row-gap: 16px;
+        }
+        .zahl:nth-child(odd) {
+            border-left: 0;
+            padding-left: 0;
+        }
+        .zahl .wert {
+            font-size: 1.75rem;
+        }
+        .msg {
+            grid-template-columns: 32px minmax(0, 1fr);
+            gap: 12px;
+        }
+        .avatar {
+            width: 32px;
+            height: 32px;
+            font-size: 0.9375rem;
+        }
+        .nebenzeit {
+            display: none;
+        }
+        .suche .knopf {
+            padding-inline: 14px;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .spinner {
+            animation-duration: 3s;
         }
     }
 </style>

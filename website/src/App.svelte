@@ -13,10 +13,7 @@
 
     // Components
     import Kopf from './lib/Kopf.svelte';
-    import Hero from './lib/Hero.svelte';
-    import DiscordSection from './lib/DiscordSection.svelte';
-    import FeaturesSection from './lib/FeaturesSection.svelte';
-    import ClansSection from './lib/ClansSection.svelte';
+    import Start from './lib/Start.svelte';
     import ClansPage from './lib/ClansPage.svelte';
     import MyClansPage from './lib/MyClansPage.svelte';
     import AllClansAdminPage from './lib/AllClansAdminPage.svelte';
@@ -155,42 +152,16 @@
 
     <main>
         {#if currentPath === '/' || currentPath === ''}
-            <Hero banner={lostBanner} {theme} {mounted} />
-
-            <DiscordSection {theme} fallbackIcon={lostLogo} />
-
-            <ClansSection
+            <Start
                 {theme}
                 {apiBaseUrl}
-                gameType="coc"
-                on:navigate={handleNavigate}
-                title="Clash of Clans"
-                description="Unsere Clans in Clash of Clans"
-            />
-
-            <ClansSection
-                {theme}
-                {apiBaseUrl}
-                gameType="cr"
-                on:navigate={handleNavigate}
-                title="Clash Royale"
-                description="Unsere Clans in Clash Royale"
-            />
-
-            <ClansSection
-                {theme}
-                {apiBaseUrl}
-                gameType="bs"
-                title="Brawl Stars"
-                description="Unsere Clubs in Brawl Stars"
-            />
-
-            <FeaturesSection
-                {theme}
+                {mounted}
+                fallbackIcon={lostLogo}
                 {kothImage}
                 {pushEventImage}
                 {bigFarmImage}
                 {twoVtwoImage}
+                on:navigate={handleNavigate}
             />
         {:else if currentPath === '/coc/cwl'}
             <CWLPage {theme} {apiBaseUrl} />
