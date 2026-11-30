@@ -1,12 +1,7 @@
 <script lang="ts">
     import { onMount, createEventDispatcher } from 'svelte';
-    import { fade } from 'svelte/transition';
     import { user, type GameType } from './auth';
-    import {
-        getClanBanner,
-        getClanColor,
-        getClanBadgeUrl,
-    } from './clanDisplay';
+    import { getClanBadgeUrl } from './clanDisplay';
 
     export let theme: 'dark' | 'light' = 'dark';
     export let apiBaseUrl: string;
@@ -168,651 +163,106 @@
     $: cocClans = userClans.coc;
     $: crClans = userClans.cr;
     $: bsClans = userClans.bs;
+
+    $: gruppen = [
+        { name: 'Clash of Clans', liste: cocClans },
+        { name: 'Clash Royale', liste: crClans },
+        { name: 'Brawl Stars', liste: bsClans },
+    ].filter((g) => g.liste.length > 0);
+
+    function go(e: MouseEvent, ziel: string) {
+        if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+            return;
+        e.preventDefault();
+        dispatch('navigate', ziel);
+    }
 </script>
 
-<div class="my-clans-page" class:light={theme === 'light'}>
-    <div class="container">
-        <header class="page-header">
-            <div class="header-content">
-                <div class="title-group">
-                    <h1 class="page-title">Deine Clans</h1>
-                    <p class="page-subtitle">
-                        Hier siehst du alle Clans der LOST Family, in denen du
-                        Mitglied bist.
-                    </p>
+<div class="my-clans-page">
+    <section class="seitenkopf">
+        <h1 class="d">Deine <span class="eis">Clans</span></h1>
+        <p class="neben">Alle Clans der LOST Family, in denen du Mitglied bist.</p>
+    </section>
+
+    {#if loading}
+        <p class="hinweis kasten">Deine Clans werden geladen …</p>
+    {:else if error}
+        <div class="kasten">
+            <p class="fehler">{error}</p>
+            <button class="knopf zweit klein" on:click={loadMyClans}>Erneut versuchen</button>
+        </div>
+    {:else if gruppen.length === 0}
+        <div class="kasten">
+            <p class="hinweis leer">Du bist derzeit in keinem Clan der LOST Family.</p>
+            <button class="knopf" on:click={() => dispatch('navigate', 'coc/clans')}>Clans entdecken</button>
+        </div>
+    {:else}
+        {#each gruppen as g}
+            <section class="gruppe">
+                <h2 class="d">{g.name}</h2>
+                <div class="liste">
+                    {#each g.liste as clan}
+                        {@const badge = getClanBadgeUrl(clan)}
+                        <a
+                            class="zeile mein"
+                            href="/{clan.gameType || 'coc'}/clan/{clan.tag.replace('#', '')}"
+                            on:click={(e) => go(e, `${clan.gameType || 'coc'}/clan/${clan.tag.replace('#', '')}`)}
+                        >
+                            <span class="nr mono leise">{clan.index > 0 ? String(clan.index).padStart(2, '0') : ''}</span>
+                            {#if badge}
+                                <img src={badge} alt="" width="44" height="44" loading="lazy" />
+                            {:else}
+                                <span class="platzhalter">{(clan.nameDB || 'C').charAt(0)}</span>
+                            {/if}
+                            <span>
+                                <span class="name">{clan.nameDB || clan.tag}</span>
+                                <span class="tag mono leise">{clan.tag}</span>
+                            </span>
+                            <svg class="pf" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                        </a>
+                    {/each}
                 </div>
-            </div>
-        </header>
-
-        {#if loading}
-            <div class="state-container">
-                <div class="spinner"></div>
-                <p>Deine Clans werden geladen...</p>
-            </div>
-        {:else if error}
-            <div class="state-container error">
-                <svg
-                    class="error-icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                >
-                    <circle cx="12" cy="12" r="10" /><line
-                        x1="12"
-                        y1="8"
-                        x2="12"
-                        y2="12"
-                    /><line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
-                <p>{error}</p>
-                <button class="retry-btn" on:click={loadMyClans}
-                    >Erneut versuchen</button
-                >
-            </div>
-        {:else if cocClans.length === 0 && crClans.length === 0 && bsClans.length === 0}
-            <div class="empty-state" in:fade>
-                <div class="empty-icon">🏰</div>
-                <h3>Keine Clans gefunden</h3>
-                <p>Du bist derzeit in keinem Clan der LOST Family.</p>
-                <button
-                    class="action-btn"
-                    on:click={() => dispatch('navigate', 'coc/clans')}
-                >
-                    Clans entdecken
-                </button>
-            </div>
-        {:else}
-            <div class="sections-container">
-                {#if cocClans.length > 0}
-                    <section class="game-section">
-                        <div class="section-header-inline">
-                            <div class="game-icon coc">⚔️</div>
-                            <h2 class="section-subtitle">Clash of Clans</h2>
-                        </div>
-                        <div class="clan-grid">
-                            {#each cocClans as clan}
-                                <button
-                                    class="clan-selector-card"
-                                    on:click={() => navigateToClan(clan)}
-                                    style="--clan-color: {getClanColor(
-                                        clan.nameDB,
-                                        clan.index,
-                                    )}"
-                                >
-                                    <div class="card-banner">
-                                        <img
-                                            src={getClanBanner(
-                                                clan.nameDB,
-                                                clan.gameType,
-                                            )}
-                                            alt="Banner"
-                                        />
-                                        <div class="banner-overlay"></div>
-                                    </div>
-                                    <div class="card-content">
-                                        <div class="clan-badge">
-                                            {#if getClanBadgeUrl(clan)}
-                                                <img
-                                                    src={getClanBadgeUrl(clan)}
-                                                    alt={clan.nameDB ||
-                                                        clan.tag}
-                                                />
-                                            {:else}
-                                                <div class="badge-placeholder">
-                                                    {(
-                                                        clan.nameDB || 'C'
-                                                    ).charAt(0)}
-                                                </div>
-                                            {/if}
-                                        </div>
-                                        <div class="clan-info">
-                                            <span class="clan-name"
-                                                >{clan.nameDB || clan.tag}</span
-                                            >
-                                            <span class="clan-tag"
-                                                >{clan.tag}</span
-                                            >
-                                        </div>
-                                        <div class="clan-meta">
-                                            <span
-                                                class="game-tag"
-                                                class:cr={clan.gameType ===
-                                                    'cr'}
-                                                >{clan.gameType?.toUpperCase() ||
-                                                    'CoC'}</span
-                                            >
-                                            {#if clan.index > 0}
-                                                <span class="clan-index-badge"
-                                                    >#{clan.index}</span
-                                                >
-                                            {/if}
-                                        </div>
-                                    </div>
-                                </button>
-                            {/each}
-                        </div>
-                    </section>
-                {/if}
-
-                {#if crClans.length > 0}
-                    <section class="game-section">
-                        <div class="section-header-inline">
-                            <div class="game-icon cr">👑</div>
-                            <h2 class="section-subtitle">Clash Royale</h2>
-                        </div>
-                        <div class="clan-grid">
-                            {#each crClans as clan}
-                                <button
-                                    class="clan-selector-card"
-                                    on:click={() => navigateToClan(clan)}
-                                    style="--clan-color: {getClanColor(
-                                        clan.nameDB,
-                                        clan.index,
-                                    )}"
-                                >
-                                    <div class="card-banner">
-                                        <img
-                                            src={getClanBanner(
-                                                clan.nameDB,
-                                                clan.gameType,
-                                            )}
-                                            alt="Banner"
-                                        />
-                                        <div class="banner-overlay"></div>
-                                    </div>
-                                    <div class="card-content">
-                                        <div class="clan-badge">
-                                            {#if getClanBadgeUrl(clan)}
-                                                <img
-                                                    src={getClanBadgeUrl(clan)}
-                                                    alt={clan.nameDB ||
-                                                        clan.tag}
-                                                />
-                                            {:else}
-                                                <div class="badge-placeholder">
-                                                    {(
-                                                        clan.nameDB || 'C'
-                                                    ).charAt(0)}
-                                                </div>
-                                            {/if}
-                                        </div>
-                                        <div class="clan-info">
-                                            <span class="clan-name"
-                                                >{clan.nameDB || clan.tag}</span
-                                            >
-                                            <span class="clan-tag"
-                                                >{clan.tag}</span
-                                            >
-                                        </div>
-                                        <div class="clan-meta">
-                                            <span
-                                                class="game-tag"
-                                                class:cr={clan.gameType ===
-                                                    'cr'}
-                                                >{clan.gameType?.toUpperCase() ||
-                                                    'CoC'}</span
-                                            >
-                                            {#if clan.index > 0}
-                                                <span class="clan-index-badge"
-                                                    >#{clan.index}</span
-                                                >
-                                            {/if}
-                                        </div>
-                                    </div>
-                                </button>
-                            {/each}
-                        </div>
-                    </section>
-                {/if}
-
-                {#if bsClans.length > 0}
-                    <section class="game-section">
-                        <div class="section-header-inline">
-                            <div class="game-icon bs">⭐</div>
-                            <h2 class="section-subtitle">Brawl Stars</h2>
-                        </div>
-                        <div class="clan-grid">
-                            {#each bsClans as clan}
-                                <button
-                                    class="clan-selector-card"
-                                    on:click={() => navigateToClan(clan)}
-                                    style="--clan-color: {getClanColor(
-                                        clan.nameDB,
-                                        clan.index,
-                                    )}"
-                                >
-                                    <div class="card-banner">
-                                        <img
-                                            src={getClanBanner(
-                                                clan.nameDB,
-                                                clan.gameType,
-                                            )}
-                                            alt="Banner"
-                                        />
-                                        <div class="banner-overlay"></div>
-                                    </div>
-                                    <div class="card-content">
-                                        <div class="clan-badge">
-                                            {#if getClanBadgeUrl(clan)}
-                                                <img
-                                                    src={getClanBadgeUrl(clan)}
-                                                    alt={clan.nameDB ||
-                                                        clan.tag}
-                                                />
-                                            {:else}
-                                                <div class="badge-placeholder">
-                                                    {(
-                                                        clan.nameDB || 'C'
-                                                    ).charAt(0)}
-                                                </div>
-                                            {/if}
-                                        </div>
-                                        <div class="clan-info">
-                                            <span class="clan-name"
-                                                >{clan.nameDB || clan.tag}</span
-                                            >
-                                            <span class="clan-tag"
-                                                >{clan.tag}</span
-                                            >
-                                        </div>
-                                        <div class="clan-meta">
-                                            <span
-                                                class="game-tag"
-                                                class:bs={clan.gameType ===
-                                                    'bs'}
-                                                >{clan.gameType?.toUpperCase() ||
-                                                    'CoC'}</span
-                                            >
-                                            {#if clan.index > 0}
-                                                <span class="clan-index-badge"
-                                                    >#{clan.index}</span
-                                                >
-                                            {/if}
-                                        </div>
-                                    </div>
-                                </button>
-                            {/each}
-                        </div>
-                    </section>
-                {/if}
-            </div>
-        {/if}
-    </div>
+            </section>
+        {/each}
+    {/if}
 </div>
 
 <style>
     .my-clans-page {
-        min-height: 100vh;
-        background: #0a0a0f;
-        padding: 6rem 2rem 4rem;
-        color: white;
+        padding-bottom: 96px;
     }
-
-    .my-clans-page.light {
-        background: #f8fafc;
-        color: #1e293b;
+    .kasten {
+        padding: 48px var(--rand);
     }
-
-    .container {
-        max-width: 1000px;
-        margin: 0 auto;
+    .leer {
+        padding-top: 0;
     }
-
-    .page-header {
-        margin-bottom: 3rem;
-        padding-bottom: 2rem;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    .gruppe {
+        padding: 48px var(--rand) 0;
     }
-
-    .light .page-header {
-        border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+    .gruppe h2 {
+        font-size: var(--t-xl);
+        margin-bottom: 24px;
     }
-
-    .header-content {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-end;
+    .zeile.mein {
+        grid-template-columns: 32px 44px minmax(0, 1fr) 20px;
     }
-
-    .page-title {
-        font-size: 3rem;
-        font-weight: 800;
-        margin: 0;
-        background: linear-gradient(135deg, #fff 0%, #a5b4fc 100%);
-        -webkit-background-clip: text;
-        background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-
-    .light .page-title {
-        background: linear-gradient(135deg, #1e293b 0%, #475569 100%);
-        -webkit-background-clip: text;
-        background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-
-    .page-subtitle {
-        color: rgba(255, 255, 255, 0.6);
-        margin: 0.5rem 0 0;
-        font-size: 1.1rem;
-    }
-
-    .light .page-subtitle {
-        color: #64748b;
-    }
-
-    .state-container {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 4rem;
-        text-align: center;
-        gap: 1.5rem;
-        color: #b9bbbe;
-    }
-
-    .spinner {
-        width: 40px;
-        height: 40px;
-        border: 3px solid rgba(88, 101, 242, 0.2);
-        border-top-color: #5865f2;
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-    }
-
-    @keyframes spin {
-        to {
-            transform: rotate(360deg);
-        }
-    }
-
-    .sections-container {
-        display: flex;
-        flex-direction: column;
-        gap: 4rem;
-    }
-
-    .game-section {
-        display: flex;
-        flex-direction: column;
-        gap: 1.5rem;
-    }
-
-    .section-header-inline {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        padding-bottom: 1rem;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    .light .section-header-inline {
-        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-    }
-
-    .game-icon {
-        font-size: 1.5rem;
-        width: 42px;
-        height: 42px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: rgba(255, 255, 255, 0.05);
-        border-radius: 12px;
-    }
-
-    .light .game-icon {
-        background: white;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-    }
-
-    .section-subtitle {
-        font-size: 1.75rem;
-        font-weight: 700;
-        margin: 0;
-        color: white;
-    }
-
-    .light .section-subtitle {
-        color: #1e293b;
-    }
-
-    .clan-grid {
+    .platzhalter {
+        width: 44px;
+        height: 44px;
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-        gap: 2rem;
+        place-items: center;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 1px var(--rahmen);
+        color: var(--leise);
     }
-
-    .clan-selector-card {
-        display: flex;
-        flex-direction: column;
-        background: #1a1a1f;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 20px;
-        cursor: pointer;
-        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-        text-align: left;
-        width: 100%;
-        position: relative;
-        overflow: hidden;
-        padding: 0;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-    }
-
-    .light .clan-selector-card {
-        background: white;
-        border: 1px solid #e2e8f0;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-    }
-
-    .clan-selector-card:hover {
-        transform: translateY(-8px);
-        border-color: var(--clan-color);
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-    }
-
-    .light .clan-selector-card:hover {
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-    }
-
-    .card-banner {
-        position: relative;
-        width: 100%;
-        height: 100px;
-        overflow: hidden;
-    }
-
-    .card-banner img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        transition: transform 0.6s ease;
-    }
-
-    .clan-selector-card:hover .card-banner img {
-        transform: scale(1.1);
-    }
-
-    .banner-overlay {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: linear-gradient(
-            180deg,
-            transparent 0%,
-            rgba(26, 26, 31, 1) 100%
-        );
-    }
-
-    .light .banner-overlay {
-        background: linear-gradient(
-            180deg,
-            transparent 0%,
-            rgba(255, 255, 255, 1) 100%
-        );
-    }
-
-    .card-content {
-        display: flex;
-        align-items: center;
-        gap: 1.25rem;
-        padding: 0 1.5rem 1.5rem;
-        margin-top: -20px;
-        position: relative;
-        z-index: 1;
-    }
-
-    .clan-badge {
-        width: 64px;
-        height: 64px;
-        flex-shrink: 0;
-        background: #1a1a1f;
-        padding: 6px;
-        border-radius: 16px;
-        border: 2px solid var(--clan-color);
-        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
-    }
-
-    .light .clan-badge {
-        background: white;
-        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
-    }
-
-    .clan-badge img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-    }
-
-    .badge-placeholder {
-        width: 100%;
-        height: 100%;
-        background: var(--clan-color);
-        color: white;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 800;
-        font-size: 1.5rem;
-    }
-
-    .clan-info {
-        display: flex;
-        flex-direction: column;
-        gap: 0.15rem;
-        flex: 1;
-        min-width: 0;
-    }
-
-    .clan-name {
-        font-weight: 800;
-        font-size: 1.15rem;
-        color: white;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .light .clan-name {
-        color: #1a202c;
-    }
-
-    .clan-tag {
-        font-size: 0.8rem;
-        color: rgba(255, 255, 255, 0.4);
-        font-family: 'JetBrains Mono', ui-monospace, monospace;
-    }
-
-    .light .clan-tag {
-        color: #718096;
-    }
-
-    .clan-meta {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 0.5rem;
-    }
-
-    .game-tag {
-        font-size: 0.65rem;
-        font-weight: 800;
-        padding: 2px 8px;
-        border-radius: 6px;
-        background: #3ba55c;
-        color: white;
-        text-transform: uppercase;
-    }
-
-    .game-tag.cr {
-        background: #5865f2;
-    }
-
-    .game-tag.bs {
-        background: #f1b019;
-        color: #1a1a1a;
-    }
-
-    .clan-index-badge {
-        font-size: 0.75rem;
-        font-weight: 700;
-        color: rgba(255, 255, 255, 0.3);
-    }
-
-    .light .clan-index-badge {
-        color: #cbd5e1;
-    }
-
-    .empty-state {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 4rem;
-        text-align: center;
-        gap: 1.5rem;
-        color: #b9bbbe;
-    }
-
-    .light .empty-state {
-        color: #64748b;
-    }
-
-    .empty-icon {
-        font-size: 4rem;
-    }
-
-    .empty-state h3 {
-        font-size: 1.75rem;
-        margin: 0;
-        color: white;
-    }
-
-    .light .empty-state h3 {
-        color: #1e293b;
-    }
-
-    .retry-btn,
-    .action-btn {
-        margin-top: 1rem;
-        padding: 0.75rem 1.75rem;
-        background: #5865f2;
-        color: white;
-        border: none;
-        border-radius: 12px;
-        font-weight: 700;
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-
-    .retry-btn:hover,
-    .action-btn:hover {
-        background: #4752c4;
-        transform: translateY(-2px);
+    @media (max-width: 720px) {
+        .zeile.mein {
+            grid-template-columns: 36px minmax(0, 1fr) 16px;
+        }
+        .platzhalter {
+            width: 36px;
+            height: 36px;
+        }
     }
 </style>

@@ -931,20 +931,20 @@
     $: gepostete = (daten?.menus ?? []).filter((m) => m.posted).length;
 </script>
 
-<div class="verwaltung" class:light={theme === 'light'}>
+<div class="verwaltung" data-theme={theme}>
     {#if laedt}
         <div class="mitte"><div class="spinner" aria-label="Lädt"></div></div>
     {:else if ladeFehler}
         <div class="fehler" role="alert">
             {ladeFehler}
-            <button class="knopf umriss klein" on:click={() => laden(false)}>Erneut versuchen</button>
+            <button class="knopf zweit klein" on:click={() => laden(false)}>Erneut versuchen</button>
         </div>
     {:else if daten}
         <div class="meldungen" aria-live="polite">
             {#if aktionsFehler}
                 <div class="fehler" role="alert">
                     {aktionsFehler}
-                    <button class="knopf text klein" on:click={() => (aktionsFehler = null)}>Schließen</button>
+                    <button class="textlink" on:click={() => (aktionsFehler = null)}>Schließen</button>
                 </div>
             {/if}
             {#if meldung}
@@ -963,7 +963,7 @@
                     class:aktiv={bereich === 'menues'}
                     aria-pressed={bereich === 'menues'}
                     on:click={() => (bereich = 'menues')}
-                    >Menüs{#if anzahlUngeglichen > 0}<span class="zahl-etikett warn">{anzahlUngeglichen} offen</span>{/if}</button
+                    >Menüs{#if anzahlUngeglichen > 0}<span class="zahl-etikett">{anzahlUngeglichen} offen</span>{/if}</button
                 >
                 <button
                     class:aktiv={bereich === 'server'}
@@ -977,7 +977,7 @@
             <!-- ============================================================ -->
             {#if bereich === 'panels'}
                 {#if panel && entwurf}
-                    <button class="knopf text zurueck" on:click={panelSchliessen}>← Alle Panels</button>
+                    <button class="textlink zurueck" on:click={panelSchliessen}>← Alle Panels</button>
 
                     <div class="titelzeile">
                         <h2>{panel.name}</h2>
@@ -989,9 +989,9 @@
                     </p>
 
                     <!-- Allgemein -->
-                    <section class="abschnitt">
+                    <section class="block">
                         <h3>Allgemein</h3>
-                        <label class="schalter">
+                        <label class="haken">
                             <input type="checkbox" bind:checked={entwurf.AKTIV} />
                             <span>Aktiv</span>
                         </label>
@@ -1037,7 +1037,7 @@
                         <div class="aktionen">
                             <button
                                 class="knopf"
-                                class:umriss={!geaendert.allgemein}
+                                class:zweit={!geaendert.allgemein}
                                 disabled={!geaendert.allgemein}
                                 on:click={() => abschnittSpeichern('allgemein')}>Speichern</button
                             >
@@ -1045,7 +1045,7 @@
                     </section>
 
                     <!-- Kanäle -->
-                    <section class="abschnitt">
+                    <section class="block">
                         <h3>Kanäle</h3>
                         <div class="raster">
                             <label class="feld">
@@ -1094,7 +1094,7 @@
                         <div class="aktionen">
                             <button
                                 class="knopf"
-                                class:umriss={!geaendert.kanaele}
+                                class:zweit={!geaendert.kanaele}
                                 disabled={!geaendert.kanaele}
                                 on:click={() => abschnittSpeichern('kanaele')}>Speichern</button
                             >
@@ -1102,7 +1102,7 @@
                     </section>
 
                     <!-- Rollen -->
-                    <section class="abschnitt">
+                    <section class="block">
                         <h3>Rollen</h3>
                         {#each [{ art: 'support', titel: 'Support-Rollen', hilfe: 'Wer Tickets dieses Panels sieht und bearbeitet.', ids: panel.support }, { art: 'ping', titel: 'Ping-Rollen', hilfe: 'Wer beim Öffnen eines Tickets gepingt wird.', ids: panel.ping }] as gruppe (gruppe.art)}
                             <div class="rollengruppe">
@@ -1111,7 +1111,7 @@
                                 <ul class="chips">
                                     {#each gruppe.ids as id (id)}
                                         {@const r = rolle(id, rollen)}
-                                        <li class="chip" class:geloescht={!r}>
+                                        <li class="rollenchip" class:geloescht={!r}>
                                             <span class="punkt" style="background: {rollenFarbe(r)}"></span>
                                             <span>{r ? r.name : `gelöschte Rolle (${id})`}</span>
                                             <button
@@ -1126,7 +1126,7 @@
                                         <li class="leise">keine</li>
                                     {/each}
                                 </ul>
-                                <div class="zeile">
+                                <div class="reihe">
                                     {#if gruppe.art === 'support'}
                                         <select bind:value={neueSupportRolle} aria-label="Support-Rolle hinzufügen">
                                             <option value="">Rolle wählen …</option>
@@ -1135,7 +1135,7 @@
                                             {/each}
                                         </select>
                                         <button
-                                            class="knopf umriss"
+                                            class="knopf zweit"
                                             disabled={!neueSupportRolle}
                                             on:click={() => rolleAendern('support', neueSupportRolle, false)}>Hinzufügen</button
                                         >
@@ -1147,7 +1147,7 @@
                                             {/each}
                                         </select>
                                         <button
-                                            class="knopf umriss"
+                                            class="knopf zweit"
                                             disabled={!neuePingRolle}
                                             on:click={() => rolleAendern('ping', neuePingRolle, false)}>Hinzufügen</button
                                         >
@@ -1158,7 +1158,7 @@
                     </section>
 
                     <!-- Begrüßung -->
-                    <section class="abschnitt">
+                    <section class="block">
                         <h3>Begrüßung</h3>
                         <p class="hilfe">
                             Platzhalter: <code>{'{user}'}</code> erwähnt den Eröffner,
@@ -1204,7 +1204,7 @@
                         <div class="aktionen">
                             <button
                                 class="knopf"
-                                class:umriss={!geaendert.begruessung}
+                                class:zweit={!geaendert.begruessung}
                                 disabled={!geaendert.begruessung}
                                 on:click={() => abschnittSpeichern('begruessung')}>Speichern</button
                             >
@@ -1212,21 +1212,21 @@
                     </section>
 
                     <!-- Formular -->
-                    <section class="abschnitt">
+                    <section class="block">
                         <h3>Formular</h3>
                         <p class="hilfe">
                             Bis zu fünf Fragen, die beim Öffnen abgefragt werden. Ohne Fragen
                             öffnet das Ticket sofort.
                         </p>
-                        <ol class="fragen">
+                        <ol class="fragenliste">
                             {#each fragen as f, i (i)}
                                 <li class="frage">
                                     <div class="frage-kopf">
                                         <span class="etikett">Frage {i + 1}</span>
                                         <div class="frage-knoepfe">
-                                            <button class="knopf text klein" disabled={i === 0} aria-label="Frage {i + 1} nach oben" on:click={() => frageVerschieben(i, -1)}>↑</button>
-                                            <button class="knopf text klein" disabled={i === fragen.length - 1} aria-label="Frage {i + 1} nach unten" on:click={() => frageVerschieben(i, 1)}>↓</button>
-                                            <button class="knopf text klein gefahr" on:click={() => frageEntfernen(i)}>Entfernen</button>
+                                            <button class="textlink" disabled={i === 0} aria-label="Frage {i + 1} nach oben" on:click={() => frageVerschieben(i, -1)}>↑</button>
+                                            <button class="textlink" disabled={i === fragen.length - 1} aria-label="Frage {i + 1} nach unten" on:click={() => frageVerschieben(i, 1)}>↓</button>
+                                            <button class="textlink gefahr" on:click={() => frageEntfernen(i)}>Entfernen</button>
                                         </div>
                                     </div>
                                     <div class="raster">
@@ -1250,7 +1250,7 @@
                                             <input type="number" min="1" max="4000" step="1" placeholder="Discord-Standard" bind:value={f.max} />
                                         </label>
                                     </div>
-                                    <label class="schalter">
+                                    <label class="haken">
                                         <input type="checkbox" bind:checked={f.pflicht} />
                                         <span>Pflichtfeld</span>
                                     </label>
@@ -1260,10 +1260,10 @@
                             {/each}
                         </ol>
                         <div class="aktionen">
-                            <button class="knopf umriss" disabled={fragen.length >= 5} on:click={frageHinzufuegen}>Frage hinzufügen</button>
+                            <button class="knopf zweit" disabled={fragen.length >= 5} on:click={frageHinzufuegen}>Frage hinzufügen</button>
                             <button
                                 class="knopf"
-                                class:umriss={!fragenGeaendert}
+                                class:zweit={!fragenGeaendert}
                                 disabled={!fragenGeaendert}
                                 on:click={fragenSpeichern}>Formular speichern</button
                             >
@@ -1271,9 +1271,9 @@
                     </section>
 
                     <!-- Verhalten -->
-                    <section class="abschnitt">
+                    <section class="block">
                         <h3>Verhalten</h3>
-                        <label class="schalter">
+                        <label class="haken">
                             <input type="checkbox" bind:checked={entwurf.SCHLIESSEN_WENN_WEG} />
                             <span>Schließen, wenn der Eröffner den Server verlässt</span>
                         </label>
@@ -1282,18 +1282,18 @@
                             <textarea rows="2" maxlength="1800" bind:value={entwurf.WEGGEGANGEN_TEXT}></textarea>
                             <span class="hilfe">Wird ins Ticket geschrieben, wenn der Eröffner geht.</span>
                         </label>
-                        <label class="schalter">
+                        <label class="haken">
                             <input type="checkbox" bind:checked={entwurf.DM_BEIM_OEFFNEN} />
                             <span>Eröffner beim Öffnen per DM benachrichtigen</span>
                         </label>
-                        <label class="schalter">
+                        <label class="haken">
                             <input type="checkbox" bind:checked={entwurf.DM_BEIM_SCHLIESSEN} />
                             <span>Eröffner beim Schließen per DM benachrichtigen</span>
                         </label>
                         <div class="aktionen">
                             <button
                                 class="knopf"
-                                class:umriss={!geaendert.verhalten}
+                                class:zweit={!geaendert.verhalten}
                                 disabled={!geaendert.verhalten}
                                 on:click={() => abschnittSpeichern('verhalten')}>Speichern</button
                             >
@@ -1305,13 +1305,13 @@
                         <button class="knopf" on:click={() => (neuesPanelOffen = !neuesPanelOffen)}>Neues Panel</button>
                     </div>
                     {#if neuesPanelOffen}
-                        <form class="zeile neu" on:submit|preventDefault={neuesPanel}>
+                        <form class="reihe neu" on:submit|preventDefault={neuesPanel}>
                             <label class="feld wachsen">
                                 <span class="etikett">Name des Panels</span>
                                 <input type="text" maxlength="80" bind:value={neuesPanelName} />
                             </label>
                             <button class="knopf" type="submit" disabled={!neuesPanelName.trim()}>Anlegen</button>
-                            <button class="knopf text" type="button" on:click={() => (neuesPanelOffen = false)}>Abbrechen</button>
+                            <button class="textlink" type="button" on:click={() => (neuesPanelOffen = false)}>Abbrechen</button>
                         </form>
                     {/if}
 
@@ -1343,7 +1343,7 @@
             <!-- ============================================================ -->
             {:else if bereich === 'menues'}
                 {#if menu && menuText}
-                    <button class="knopf text zurueck" on:click={menuSchliessen}>← Alle Menüs</button>
+                    <button class="textlink zurueck" on:click={menuSchliessen}>← Alle Menüs</button>
 
                     <div class="titelzeile">
                         <h2>Menü in #{menu.channel_name ?? menu.channel_id}</h2>
@@ -1353,16 +1353,16 @@
                     {#if istUngeglichen(menu, ungeglichen)}
                         <div class="hinweis-band">
                             <span>Noch nicht in Discord übernommen.</span>
-                            <button class="knopf umriss" on:click={() => menu && menuPosten(menu)}>Abgleichen</button>
+                            <button class="knopf zweit" on:click={() => menu && menuPosten(menu)}>Abgleichen</button>
                         </div>
                     {/if}
 
                     <div class="raster zwei">
                         <div class="spalte">
                             <!-- Kanal und Stil -->
-                            <section class="abschnitt">
+                            <section class="block">
                                 <h3>Kanal und Stil</h3>
-                                <div class="zeile">
+                                <div class="reihe">
                                     <label class="feld wachsen">
                                         <span class="etikett">Kanal</span>
                                         <select bind:value={menuKanalNeu}>
@@ -1378,7 +1378,7 @@
                                             {/if}
                                         </select>
                                     </label>
-                                    <button class="knopf umriss" disabled={menuKanalNeu === menu.channel_id} on:click={menuKanalAendern}>Umziehen</button>
+                                    <button class="knopf zweit" disabled={menuKanalNeu === menu.channel_id} on:click={menuKanalAendern}>Umziehen</button>
                                 </div>
                                 {#if menu.posted}
                                     <p class="hilfe">Umziehen löscht die gepostete Nachricht im alten Kanal.</p>
@@ -1390,7 +1390,7 @@
                             </section>
 
                             <!-- Text -->
-                            <section class="abschnitt">
+                            <section class="block">
                                 <h3>Text</h3>
                                 <label class="feld">
                                     <span class="etikett">Titel <span class="zaehler">{menuText.titel.length}/256</span></span>
@@ -1406,8 +1406,8 @@
                                         <input type="text" maxlength="150" bind:value={menuText.platzhalter} />
                                     </label>
                                 {/if}
-                                <div class="zeile">
-                                    <label class="schalter">
+                                <div class="reihe">
+                                    <label class="haken">
                                         <input type="checkbox" bind:checked={menuText.eigeneFarbe} />
                                         <span>Eigene Farbe</span>
                                     </label>
@@ -1421,7 +1421,7 @@
                                 <div class="aktionen">
                                     <button
                                         class="knopf"
-                                        class:umriss={!menuTextGeaendert}
+                                        class:zweit={!menuTextGeaendert}
                                         disabled={!menuTextGeaendert}
                                         on:click={menuTextSpeichern}>Text speichern</button
                                     >
@@ -1429,7 +1429,7 @@
                             </section>
 
                             <!-- Einträge -->
-                            <section class="abschnitt">
+                            <section class="block">
                                 <h3>Einträge</h3>
                                 {#if menuEintraege.length === 0}
                                     <p class="leise">Noch keine Einträge.</p>
@@ -1443,9 +1443,9 @@
                                                         {panelName(e.panel_id, daten.panels)}{#if !panelAktiv(e.panel_id, daten.panels)}{' · Panel inaktiv'}{/if}
                                                     </span>
                                                     <div class="frage-knoepfe">
-                                                        <button class="knopf text klein" disabled={i === 0} aria-label="Nach oben" on:click={() => eintragVerschieben(i, -1)}>↑</button>
-                                                        <button class="knopf text klein" disabled={i === menuEintraege.length - 1} aria-label="Nach unten" on:click={() => eintragVerschieben(i, 1)}>↓</button>
-                                                        <button class="knopf text klein gefahr" on:click={() => eintragEntfernen(e.panel_id)}>Entfernen</button>
+                                                        <button class="textlink" disabled={i === 0} aria-label="Nach oben" on:click={() => eintragVerschieben(i, -1)}>↑</button>
+                                                        <button class="textlink" disabled={i === menuEintraege.length - 1} aria-label="Nach unten" on:click={() => eintragVerschieben(i, 1)}>↓</button>
+                                                        <button class="textlink gefahr" on:click={() => eintragEntfernen(e.panel_id)}>Entfernen</button>
                                                     </div>
                                                 </div>
                                                 <div class="raster">
@@ -1475,8 +1475,8 @@
                                                 </div>
                                                 <div class="aktionen">
                                                     <button
-                                                        class="knopf klein-pille"
-                                                        class:umriss={!eintragGeaendert[e.panel_id]}
+                                                        class="knopf klein"
+                                                        class:zweit={!eintragGeaendert[e.panel_id]}
                                                         disabled={!eintragGeaendert[e.panel_id]}
                                                         on:click={() => eintragSpeichern(e.panel_id)}>Eintrag speichern</button
                                                     >
@@ -1486,14 +1486,14 @@
                                     {/each}
                                 </ol>
                                 {#if fehlendePanels.length > 0}
-                                    <div class="zeile">
+                                    <div class="reihe">
                                         <select bind:value={neuerEintragPanel} aria-label="Panel hinzufügen">
                                             <option value="">Panel hinzufügen …</option>
                                             {#each fehlendePanels as p (p.id)}
                                                 <option value={String(p.id)}>{p.name}{p.active ? '' : ' (inaktiv)'}</option>
                                             {/each}
                                         </select>
-                                        <button class="knopf umriss" disabled={!neuerEintragPanel} on:click={eintragHinzufuegen}>Hinzufügen</button>
+                                        <button class="knopf zweit" disabled={!neuerEintragPanel} on:click={eintragHinzufuegen}>Hinzufügen</button>
                                     </div>
                                 {/if}
                             </section>
@@ -1501,7 +1501,7 @@
 
                         <!-- Vorschau -->
                         <div class="spalte">
-                            <section class="abschnitt klebend">
+                            <section class="block klebend">
                                 <h3>Vorschau</h3>
                                 <div class="discord-vorschau">
                                     <div class="dc-embed" style="border-left-color: {vorschauFarbe}">
@@ -1560,7 +1560,7 @@
                                     <button class="knopf" on:click={() => menu && menuPosten(menu)}>
                                         {menu.posted ? 'In Discord abgleichen' : 'In Discord posten'}
                                     </button>
-                                    <button class="knopf text gefahr" on:click={() => menu && menuLoeschen(menu)}>Löschen</button>
+                                    <button class="textlink gefahr" on:click={() => menu && menuLoeschen(menu)}>Löschen</button>
                                 </div>
                             </section>
                         </div>
@@ -1570,13 +1570,13 @@
                         <h2>Menüs</h2>
                         <div class="aktionen eng">
                             {#if gepostete > 0}
-                                <button class="knopf umriss" on:click={alleAbgleichen}>Alle geposteten Menüs abgleichen</button>
+                                <button class="knopf zweit" on:click={alleAbgleichen}>Alle geposteten Menüs abgleichen</button>
                             {/if}
                             <button class="knopf" on:click={() => (neuesMenuOffen = !neuesMenuOffen)}>Neues Menü</button>
                         </div>
                     </div>
                     {#if neuesMenuOffen}
-                        <form class="zeile neu" on:submit|preventDefault={neuesMenu}>
+                        <form class="reihe neu" on:submit|preventDefault={neuesMenu}>
                             <label class="feld wachsen">
                                 <span class="etikett">Kanal</span>
                                 <select bind:value={neuesMenuKanal}>
@@ -1598,7 +1598,7 @@
                                 </select>
                             </label>
                             <button class="knopf" type="submit" disabled={!neuesMenuKanal}>Anlegen</button>
-                            <button class="knopf text" type="button" on:click={() => (neuesMenuOffen = false)}>Abbrechen</button>
+                            <button class="textlink" type="button" on:click={() => (neuesMenuOffen = false)}>Abbrechen</button>
                         </form>
                         <p class="hilfe">Ein neues Menü wird nur angelegt, nicht gepostet.</p>
                     {/if}
@@ -1622,7 +1622,7 @@
                                             {/if}
                                         </span>
                                         {#if istUngeglichen(m, ungeglichen)}
-                                            <span class="zahl-etikett warn">nicht abgeglichen</span>
+                                            <span class="zahl-etikett">nicht abgeglichen</span>
                                         {/if}
                                     </button>
                                 </li>
@@ -1637,16 +1637,16 @@
             {:else}
                 <div class="titelzeile"><h2>Server</h2></div>
 
-                <section class="abschnitt">
+                <section class="block">
                     <h3>Limit offener Tickets</h3>
-                    <form class="zeile" on:submit|preventDefault={limitSpeichern}>
+                    <form class="reihe" on:submit|preventDefault={limitSpeichern}>
                         <label class="feld">
                             <span class="etikett">Je Person, alle Panels zusammen</span>
                             <input type="number" min="0" max="100" step="1" bind:value={limitEntwurf} />
                         </label>
                         <button
                             class="knopf"
-                            class:umriss={limitEntwurf === daten.config.limit}
+                            class:zweit={limitEntwurf === daten.config.limit}
                             type="submit"
                             disabled={limitEntwurf === daten.config.limit}>Speichern</button
                         >
@@ -1654,7 +1654,7 @@
                     <p class="hilfe">0 = unbegrenzt, höchstens 100.</p>
                 </section>
 
-                <section class="abschnitt">
+                <section class="block">
                     <h3>Sperrliste</h3>
                     <p class="hilfe">Gesperrte Personen oder Rollen können keine Tickets öffnen.</p>
                     {#if daten.sperrliste.length === 0}
@@ -1670,7 +1670,7 @@
                                         </span>
                                         {#if s.reason}<span class="auszug">{s.reason}</span>{/if}
                                     </span>
-                                    <button class="knopf text" on:click={() => entsperren(s.subject_id)}>Entsperren</button>
+                                    <button class="textlink" on:click={() => entsperren(s.subject_id)}>Entsperren</button>
                                 </li>
                             {/each}
                         </ul>
@@ -1704,7 +1704,7 @@
                             <span class="etikett">Grund</span>
                             <input type="text" bind:value={sperreGrund} />
                         </label>
-                        <button class="knopf umriss" type="submit" disabled={!sperreWer.trim()}>Sperren</button>
+                        <button class="knopf zweit" type="submit" disabled={!sperreWer.trim()}>Sperren</button>
                     </form>
                 </section>
             {/if}
@@ -1714,32 +1714,9 @@
 
 <style>
     .verwaltung {
-        --akzent: #00cfff;
-        --akzent-hover: #33d9ff;
-        --eisblau: #8be8ff;
-        --text-2: #9aa0a6;
-        --text-3: #8a9099;
-        --linie: rgba(255, 255, 255, 0.08);
-        --umriss: rgba(255, 255, 255, 0.38);
-        --feld-bg: rgba(0, 0, 0, 0.25);
-        --feld-rand: rgba(255, 255, 255, 0.18);
-        --warn: #faa61a;
-        --gefahr: #ff8a8c;
-        --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+        --warn: var(--eis);
+        --gefahr: #ff8a7a;
         color: inherit;
-    }
-    .verwaltung.light {
-        --akzent: #007c99;
-        --akzent-hover: #006680;
-        --eisblau: #006680;
-        --text-2: #5b6470;
-        --text-3: #6b7280;
-        --linie: #e2e8f0;
-        --umriss: #94a3b8;
-        --feld-bg: #fff;
-        --feld-rand: #cbd5e1;
-        --warn: #b45309;
-        --gefahr: #c0262b;
     }
 
     .huelle {
@@ -1758,8 +1735,8 @@
     .spinner {
         width: 32px;
         height: 32px;
-        border: 3px solid rgba(0, 207, 255, 0.15);
-        border-left-color: var(--akzent);
+        border: 3px solid var(--linie);
+        border-top-color: var(--akzent);
         border-radius: 50%;
         animation: dreh 1s linear infinite;
     }
@@ -1779,24 +1756,18 @@
     .meldungen:empty {
         display: none;
     }
-    .fehler,
-    .bestaetigung {
+    .verwaltung :global(.fehler) {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        padding: 12px 16px;
-        border-radius: 10px;
-        line-height: 1.5;
-    }
-    .fehler {
-        background: rgba(237, 66, 69, 0.12);
-        border: 1px solid rgba(237, 66, 69, 0.4);
-        color: var(--gefahr);
     }
     .bestaetigung {
-        border: 1px solid var(--linie);
-        border-left: 3px solid var(--eisblau);
+        padding: 12px 16px;
+        border-radius: var(--radius);
+        box-shadow: inset 0 0 0 1px var(--eis);
+        color: var(--eis);
+        font-size: 0.9375rem;
     }
     .hinweis-band {
         display: flex;
@@ -1806,116 +1777,105 @@
         gap: 12px;
         padding: 12px 16px;
         margin-bottom: 24px;
-        border: 1px solid var(--warn);
-        border-radius: 10px;
-        color: var(--warn);
-        font-weight: 600;
+        border-radius: var(--radius);
+        box-shadow: inset 0 0 0 1px var(--eis);
+        color: var(--eis);
     }
 
-    /* --- Unterreiter ------------------------------------------------- */
+    /* --- Unterreiter (wie .reiter, nur ohne Seitenrand) -------------- */
     .unterreiter {
         display: flex;
         gap: 8px;
-        flex-wrap: wrap;
+        overflow-x: auto;
+        white-space: nowrap;
+        scrollbar-width: thin;
         border-bottom: 1px solid var(--linie);
-        margin-bottom: 24px;
+        margin-bottom: 32px;
     }
     .unterreiter button {
-        min-height: 44px;
-        padding: 0 16px;
-        border: 0;
+        flex: none;
+        min-height: 48px;
+        padding: 0 12px;
         border-bottom: 2px solid transparent;
-        background: none;
-        color: var(--text-2);
-        font: inherit;
-        font-size: 0.95rem;
-        cursor: pointer;
+        margin-bottom: -1px;
+        color: var(--leise);
+        font-size: 0.9375rem;
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        margin-bottom: -1px;
-    }
-    .unterreiter button.aktiv {
-        color: inherit;
-        border-bottom-color: var(--akzent);
-        font-weight: 600;
     }
     .unterreiter button:hover {
-        color: inherit;
+        color: var(--text);
+    }
+    .unterreiter button.aktiv {
+        color: var(--text);
+        border-bottom-color: var(--akzent);
     }
 
     /* --- Überschriften ----------------------------------------------- */
     .titelzeile {
         display: flex;
-        align-items: center;
+        align-items: baseline;
         justify-content: space-between;
         flex-wrap: wrap;
         gap: 12px;
         margin-bottom: 16px;
     }
     .titelzeile h2 {
-        margin: 0;
-        font-size: 1.4rem;
+        font-size: var(--t-xl);
         font-weight: 600;
         letter-spacing: -0.02em;
-        line-height: 1.05;
+        line-height: 1.1;
+        overflow-wrap: anywhere;
     }
-    .abschnitt {
-        padding: 24px 0;
+    .block {
+        padding: 32px 0 24px;
         border-top: 1px solid var(--linie);
     }
-    .abschnitt h3 {
+    .block h3 {
         margin: 0 0 12px;
-        font-size: 1.05rem;
+        font-size: var(--t-l);
         font-weight: 600;
     }
     .klebend {
         position: sticky;
-        top: 16px;
+        top: 80px;
     }
 
-    .etikett,
-    .mono,
-    .zahl-etikett,
-    .zaehler,
-    code {
-        font-family: var(--mono);
-    }
     .etikett {
-        font-size: 0.75rem;
-        color: var(--text-3);
-        letter-spacing: 0.02em;
+        font-size: var(--t-s);
+        color: var(--leise);
+    }
+    .zaehler,
+    .zahl-etikett {
+        font-family: Mono, monospace;
     }
     .zaehler {
         margin-left: 8px;
-        font-size: 0.7rem;
-        color: var(--text-3);
+        font-size: 0.75rem;
+        color: var(--leise);
     }
     .zaehler.ueber {
         color: var(--gefahr);
     }
     .zahl-etikett {
-        font-size: 0.72rem;
-        font-weight: 500;
-    }
-    .zahl-etikett.warn {
-        color: var(--warn);
+        font-size: 0.75rem;
+        color: var(--eis);
     }
     code {
+        font-family: Mono, monospace;
         font-size: 0.85em;
-        color: var(--eisblau);
-    }
-    .leise,
-    .hilfe {
-        color: var(--text-2);
-        line-height: 1.5;
+        color: var(--eis);
     }
     .leise {
         margin: 8px 0;
-        font-size: 0.9rem;
+        font-size: 0.9375rem;
+        line-height: 1.5;
     }
     .hilfe {
-        font-size: 0.82rem;
+        color: var(--leise);
+        line-height: 1.5;
+        font-size: 0.8125rem;
         margin: 4px 0 8px;
     }
     .feld .hilfe {
@@ -1923,70 +1883,23 @@
     }
 
     /* --- Knöpfe ------------------------------------------------------ */
-    .knopf {
-        min-height: 44px;
-        padding: 0 20px;
-        border-radius: 999px;
-        border: 1px solid var(--akzent);
-        background: var(--akzent);
-        color: #04131a;
-        font: inherit;
-        font-size: 0.95rem;
-        font-weight: 600;
-        cursor: pointer;
-        white-space: nowrap;
-    }
-    .knopf:hover:not(:disabled) {
-        background: var(--akzent-hover);
-        border-color: var(--akzent-hover);
-    }
-    .verwaltung.light .knopf {
-        color: #fff;
-    }
-    .knopf.umriss {
-        background: transparent;
-        border-color: var(--umriss);
-        color: inherit;
-    }
-    .knopf.umriss:hover:not(:disabled) {
-        background: transparent;
-        border-color: var(--eisblau);
-    }
-    .knopf.text {
-        background: transparent;
-        border-color: transparent;
-        color: var(--akzent);
-        padding: 0 12px;
-    }
-    .knopf.text:hover:not(:disabled) {
-        background: transparent;
-        border-color: transparent;
-        text-decoration: underline;
-    }
-    .knopf.gefahr {
-        color: var(--gefahr);
-    }
-    .knopf.klein {
-        font-size: 0.85rem;
-        min-width: 44px;
-    }
-    .knopf.klein-pille {
-        font-size: 0.85rem;
-    }
     .knopf:disabled {
         opacity: 0.45;
         cursor: default;
+        pointer-events: none;
+    }
+    .textlink {
+        padding: 0 8px;
+    }
+    .textlink:disabled {
+        opacity: 0.35;
+        cursor: default;
+    }
+    .textlink.gefahr {
+        color: var(--gefahr);
     }
     .zurueck {
-        margin: 0 0 16px -12px;
-    }
-
-    button:focus-visible,
-    input:focus-visible,
-    select:focus-visible,
-    textarea:focus-visible {
-        outline: 2px solid var(--akzent);
-        outline-offset: 2px;
+        margin: 0 0 16px -8px;
     }
 
     .aktionen {
@@ -1994,7 +1907,7 @@
         flex-wrap: wrap;
         align-items: center;
         gap: 8px;
-        margin-top: 16px;
+        margin-top: 24px;
     }
     .aktionen.eng {
         margin-top: 0;
@@ -2002,44 +1915,35 @@
 
     .umschalter {
         display: inline-flex;
-        border: 1px solid var(--umriss);
-        border-radius: 999px;
-        padding: 2px;
+        gap: 8px;
         margin-top: 16px;
     }
     .umschalter button {
-        min-height: 40px;
-        padding: 0 16px;
-        border: 0;
+        min-height: 44px;
+        padding: 0 20px;
         border-radius: 999px;
-        background: none;
-        color: inherit;
-        font: inherit;
-        cursor: pointer;
+        box-shadow: inset 0 0 0 1px var(--rahmen);
+        color: var(--leise);
     }
     .umschalter button.aktiv {
-        background: var(--akzent);
-        color: #04131a;
-        font-weight: 600;
-    }
-    .verwaltung.light .umschalter button.aktiv {
-        color: #fff;
+        color: var(--text);
+        box-shadow: inset 0 0 0 2px var(--akzent);
+        background: rgba(0, 207, 255, 0.06);
     }
 
-    /* --- Formularfelder ---------------------------------------------- */
+    /* --- Formularfelder (Stil .feld: Beschriftung klein, Wert groß, Haarlinie) */
     .raster {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 16px;
+        column-gap: 32px;
     }
     .raster.zwei {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 32px;
+        column-gap: 48px;
     }
     .spalte {
         display: flex;
         flex-direction: column;
-        gap: 12px;
         min-width: 0;
     }
     .feld {
@@ -2052,78 +1956,75 @@
         flex: 1;
         min-width: 180px;
     }
-    .zeile {
+    .reihe {
         display: flex;
         flex-wrap: wrap;
         align-items: flex-end;
-        gap: 8px;
-        margin-top: 8px;
+        gap: 8px 16px;
+        margin: 8px 0 0;
+        padding: 0;
+        border: 0;
     }
-    .zeile.neu {
+    .reihe.neu {
         margin-bottom: 24px;
     }
-    input[type='text'],
-    input[type='number'],
-    select,
-    textarea {
+    .reihe :global(.feld) {
+        padding-block: 8px;
+    }
+    .feld input[type='text'],
+    .feld input[type='number'],
+    .feld textarea {
+        font-size: 1.0625rem;
+    }
+    .feld select,
+    .reihe > select {
         min-height: 44px;
         padding: 8px 12px;
-        border-radius: 10px;
-        border: 1px solid var(--feld-rand);
-        background: var(--feld-bg);
-        color: inherit;
+        border-radius: var(--radius);
+        border: 0;
+        box-shadow: inset 0 0 0 1px var(--rahmen);
+        background: var(--fl);
+        color: var(--text);
         font: inherit;
-        font-size: 0.95rem;
-        box-sizing: border-box;
+        font-size: 0.9375rem;
         width: 100%;
     }
-    .zeile > select {
+    .reihe > select {
         flex: 1;
         min-width: 180px;
         width: auto;
     }
     select option,
     select optgroup {
-        background: #11161f;
-        color: #dcddde;
+        background: var(--fl);
+        color: var(--text);
     }
-    .verwaltung.light select option,
-    .verwaltung.light select optgroup {
-        background: #fff;
-        color: #2e3338;
-    }
-    textarea {
-        resize: vertical;
+    .feld textarea {
         line-height: 1.5;
     }
-    .schalter {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        min-height: 44px;
-        cursor: pointer;
+    .haken {
+        padding: 12px 0;
+        color: var(--text);
     }
-    .schalter input {
-        width: 20px;
-        height: 20px;
-        accent-color: var(--akzent);
+    .reihe .haken {
+        padding: 0;
+        border: 0;
+        align-items: center;
     }
     .farbwahl {
         width: 56px;
         height: 44px;
         padding: 4px;
-        border-radius: 10px;
-        border: 1px solid var(--feld-rand);
-        background: var(--feld-bg);
+        border-radius: var(--radius);
+        border: 0;
+        box-shadow: inset 0 0 0 1px var(--rahmen);
+        background: var(--fl);
         cursor: pointer;
     }
 
-    /* --- Listen mit Haarlinien --------------------------------------- */
+    /* --- Listen mit Haarlinien (.liste kommt aus dem Grundstil) ------ */
     .liste {
         list-style: none;
-        margin: 0;
-        padding: 0;
-        border-top: 1px solid var(--linie);
     }
     .liste > li {
         border-bottom: 1px solid var(--linie);
@@ -2136,22 +2037,17 @@
         gap: 16px;
         width: 100%;
         min-height: 56px;
-        padding: 12px 8px;
-        box-sizing: border-box;
+        padding: 12px 12px;
+        margin: 0 -12px;
+        width: calc(100% + 24px);
     }
     .zeilenknopf {
-        border: 0;
-        background: none;
-        color: inherit;
-        font: inherit;
         text-align: left;
-        cursor: pointer;
+        border-radius: var(--radius);
+        transition: background var(--t-base) var(--ease);
     }
     .zeilenknopf:hover {
-        background: rgba(139, 232, 255, 0.05);
-    }
-    .verwaltung.light .zeilenknopf:hover {
-        background: #f1f5f9;
+        background: rgba(255, 255, 255, 0.04);
     }
     .zeilenknopf.still {
         opacity: 0.55;
@@ -2166,23 +2062,23 @@
         font-weight: 600;
     }
     .auszug {
-        color: var(--text-2);
-        font-size: 0.85rem;
+        color: var(--leise);
+        font-size: 0.875rem;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
         max-width: 60ch;
     }
     .zahlen {
-        font-size: 0.9rem;
-        color: var(--text-2);
+        color: var(--leise);
         white-space: nowrap;
     }
     .zahlen b {
-        color: var(--eisblau);
+        color: var(--eis);
+        font-weight: 400;
     }
 
-    /* --- Rollen-Chips ------------------------------------------------ */
+    /* --- Rollen ------------------------------------------------------ */
     .rollengruppe + .rollengruppe {
         margin-top: 24px;
     }
@@ -2194,18 +2090,17 @@
         flex-wrap: wrap;
         gap: 8px;
     }
-    .chip {
+    .rollenchip {
         display: inline-flex;
         align-items: center;
         gap: 8px;
         padding-left: 12px;
-        border: 1px solid var(--linie);
+        box-shadow: inset 0 0 0 1px var(--linie);
         border-radius: 999px;
-        font-size: 0.9rem;
+        font-size: 0.9375rem;
     }
-    .chip.geloescht {
-        color: var(--text-2);
-        border-style: dashed;
+    .rollenchip.geloescht {
+        color: var(--leise);
     }
     .punkt {
         width: 10px;
@@ -2215,12 +2110,9 @@
     }
     .chip-weg {
         min-width: 44px;
-        min-height: 36px;
-        border: 0;
-        background: none;
-        color: var(--text-2);
+        min-height: 44px;
+        color: var(--leise);
         font-size: 1.1rem;
-        cursor: pointer;
         border-radius: 999px;
     }
     .chip-weg:hover {
@@ -2228,11 +2120,9 @@
     }
 
     /* --- Fragen / Einträge ------------------------------------------- */
-    .fragen,
+    .fragenliste,
     .eintraege {
         list-style: none;
-        margin: 0;
-        padding: 0;
     }
     .frage,
     .eintrag {
@@ -2251,29 +2141,23 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        margin-bottom: 8px;
     }
     .frage-knoepfe {
         display: flex;
         gap: 4px;
     }
 
-    /* --- Discord-Vorschau -------------------------------------------- */
+    /* --- Discord-Vorschau (zeigt, wie es in Discord aussieht) -------- */
     .discord-vorschau {
         background: #313338;
         color: #dbdee1;
-        border-radius: 10px;
+        border-radius: var(--radius);
         padding: 16px;
         font-size: 0.92rem;
         line-height: 1.4;
         display: flex;
         flex-direction: column;
         gap: 8px;
-    }
-    .verwaltung.light .discord-vorschau {
-        background: #fff;
-        color: #313338;
-        border: 1px solid var(--linie);
     }
     .discord-vorschau .leise {
         color: #949ba4;
@@ -2294,16 +2178,10 @@
         gap: 8px;
         max-width: 520px;
     }
-    .verwaltung.light .dc-embed {
-        background: #f2f3f5;
-    }
     .dc-titel {
         margin: 0;
         font-weight: 600;
         color: #f2f3f5;
-    }
-    .verwaltung.light .dc-titel {
-        color: #060607;
     }
     .dc-reihe {
         display: flex;
@@ -2335,10 +2213,6 @@
         background: #1e1f22;
         color: #949ba4;
     }
-    .verwaltung.light .dc-dropdown {
-        background: #e3e5e8;
-        color: #5c5e66;
-    }
     .dc-optionen {
         list-style: none;
         margin: 0;
@@ -2346,9 +2220,6 @@
         max-width: 400px;
         border-radius: 8px;
         background: #2b2d31;
-    }
-    .verwaltung.light .dc-optionen {
-        background: #f2f3f5;
     }
     .dc-optionen li {
         display: flex;
@@ -2375,14 +2246,13 @@
         display: flex;
         flex-wrap: wrap;
         align-items: flex-end;
-        gap: 8px;
-        margin-top: 16px;
+        gap: 8px 16px;
+        margin-top: 24px;
     }
 
     @media (max-width: 860px) {
         .raster.zwei {
             grid-template-columns: minmax(0, 1fr);
-            gap: 0;
         }
         .klebend {
             position: static;
@@ -2397,6 +2267,9 @@
         }
         .auszug {
             max-width: 100%;
+        }
+        .aktionen .knopf {
+            flex: 1 1 auto;
         }
     }
     @media (prefers-reduced-motion: reduce) {

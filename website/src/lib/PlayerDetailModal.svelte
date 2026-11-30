@@ -159,19 +159,16 @@
         class="modal-backdrop"
         on:click|self={onClose}
         on:keydown={handleKeydown}
-        class:light={theme === 'light'}
         role="button"
         tabindex="-1"
-        transition:fade={{ duration: 250 }}
+        transition:fade={{ duration: 150 }}
     >
         <div
             class="modal-content"
-            class:light={theme === 'light'}
             transition:scale={{
-                duration: 400,
-                delay: 50,
+                duration: 200,
                 opacity: 0,
-                start: 0.95,
+                start: 0.98,
                 easing: quintOut,
             }}
         >
@@ -239,20 +236,11 @@
                                             onNavigateToProfile(player.userId)}
                                         title="Profil ansehen"
                                     >
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            stroke-width="2"
-                                        >
-                                            <path
-                                                d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"
-                                            />
-                                        </svg>
+                                        Profil
                                     </button>
                                 {/if}
                             </div>
-                            <p class="tag">{player.tag}</p>
+                            <p class="tag mono">{player.tag}</p>
                             {#if player.clan}
                                 <div class="clan-info-small">
                                     {#if getClanBadgeUrl(player.clan)}
@@ -365,17 +353,17 @@
                                 <span class="value">{player.expLevel}</span>
                             </div>
                             <div class="stat-card">
-                                <span class="label">Total Wins</span>
+                                <span class="label">Siege gesamt</span>
                                 <span class="value">{player.wins || 0}</span>
                             </div>
                             <div class="stat-card">
-                                <span class="label">Donations</span>
+                                <span class="label">Spenden</span>
                                 <span class="value"
                                     >{player.donations || 0}</span
                                 >
                             </div>
                             <div class="stat-card">
-                                <span class="label">Trophies</span>
+                                <span class="label">Trophäen</span>
                                 <span class="value">{player.trophies || 0}</span
                                 >
                             </div>
@@ -396,7 +384,7 @@
                             </div>
                             <div class="stat-card">
                                 <span class="label"
-                                    >Gesamtanzahl Kickpunkte</span
+                                    >Kickpunkte gesamt</span
                                 >
                                 <span class="value">
                                     {player.totalKickpoints || 0}
@@ -411,27 +399,7 @@
                             class="detail-section"
                             in:slide={{ duration: 300, delay: 300 }}
                         >
-                            <h3>
-                                <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="20"
-                                    height="20"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    ><path
-                                        d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
-                                    /><circle cx="9" cy="7" r="4" /><path
-                                        d="M22 21v-2a4 4 0 0 0-3-3.87"
-                                    /><path
-                                        d="M16 3.13a4 4 0 0 1 0 7.75"
-                                    /></svg
-                                >
-                                Other Linked Accounts
-                            </h3>
+                            <h3>Weitere verknüpfte Accounts</h3>
                             <div class="other-accounts-grid">
                                 {#each player.playerAccounts as acc}
                                     {#if acc.tag !== player.tag}
@@ -940,980 +908,534 @@
 {/if}
 
 <style>
-    /* Modal Styles */
+    /* Spieler-Detail: ruhige Fläche (--fl), Haarlinien, keine Glows. */
     .modal-backdrop {
         position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(0, 0, 0, 0.85);
-        backdrop-filter: blur(12px);
+        inset: 0;
+        background: rgba(7, 11, 20, 0.8);
         display: flex;
         align-items: center;
         justify-content: center;
         z-index: 2000;
-        padding: 1rem;
+        padding: 24px;
     }
-
     .modal-content {
-        background: #0f172a;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 32px;
+        background: var(--fl);
+        box-shadow: inset 0 0 0 1px var(--linie);
+        border-radius: var(--radius);
         width: 100%;
-        max-width: 850px;
-        max-height: 90vh;
+        max-width: 760px;
+        max-height: calc(100dvh - 48px);
         position: relative;
-        box-shadow:
-            0 30px 60px -12px rgba(0, 0, 0, 0.8),
-            0 0 40px rgba(59, 130, 246, 0.1);
         display: flex;
         flex-direction: column;
         overflow: hidden;
     }
-
-    .modal-content.light {
-        background: #f8fafc;
-        border-color: rgba(0, 0, 0, 0.08);
-        color: #1e293b;
-    }
-
     .modal-scroll-area {
         overflow-y: auto;
         flex-grow: 1;
         scrollbar-width: thin;
-        scrollbar-color: rgba(59, 130, 246, 0.3) transparent;
     }
-
-    .modal-scroll-area::-webkit-scrollbar {
-        width: 8px;
-    }
-
-    .modal-scroll-area::-webkit-scrollbar-thumb {
-        background-color: rgba(59, 130, 246, 0.2);
-        border-radius: 10px;
-        border: 2px solid transparent;
-        background-clip: content-box;
-    }
-
-    .modal-scroll-area::-webkit-scrollbar-thumb:hover {
-        background-color: rgba(59, 130, 246, 0.4);
-    }
-
     .close-modal {
-        --btn-size: 44px;
         position: absolute;
-        top: 1.25rem;
-        right: 1.25rem;
-        width: var(--btn-size);
-        height: var(--btn-size);
+        top: 12px;
+        right: 12px;
+        z-index: 2;
+        width: 44px;
+        height: 44px;
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 0;
-        background: rgba(255, 255, 255, 0.1);
-        border: 2px solid rgba(255, 255, 255, 0.1);
-        border-radius: 50%;
-        color: white;
-        cursor: pointer;
-        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-        z-index: 100;
-        backdrop-filter: blur(12px);
+        border-radius: 999px;
+        color: var(--leise);
+        background: var(--fl);
     }
-
-    .light .close-modal {
-        background: rgba(0, 0, 0, 0.05);
-        border-color: rgba(0, 0, 0, 0.1);
-        color: #1e293b;
-    }
-
     .close-modal:hover {
-        background: #ef4444;
-        border-color: #ef4444;
-        color: white;
-        transform: rotate(90deg) scale(1.1);
-        box-shadow: 0 0 30px rgba(239, 68, 68, 0.5);
+        color: var(--text);
     }
-
     .close-modal svg {
-        width: 28px;
-        height: 28px;
-        stroke-width: 3px;
+        width: 20px;
+        height: 20px;
     }
 
     .modal-header {
-        padding: 2rem 2.5rem 1.5rem;
-        background: linear-gradient(
-            to bottom,
-            rgba(59, 130, 246, 0.15),
-            rgba(15, 23, 42, 0)
-        );
         display: flex;
         justify-content: space-between;
-        align-items: center;
-        gap: 1.5rem;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        align-items: flex-start;
+        gap: 24px;
+        padding: 32px 72px 24px 32px;
+        border-bottom: 1px solid var(--linie);
     }
-
     .player-info-large {
         display: flex;
         align-items: center;
-        gap: 1.5rem;
+        gap: 20px;
+        min-width: 0;
     }
-
     .league-icon-large {
-        width: 100px;
-        height: 100px;
-        filter: drop-shadow(0 0 30px rgba(59, 130, 246, 0.4));
-        transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        width: 72px;
+        height: 72px;
+        object-fit: contain;
+        flex: none;
     }
-
-    .league-icon-large:hover {
-        transform: scale(1.1) rotate(5deg);
+    .player-titles {
+        min-width: 0;
     }
-
     .player-titles h2 {
-        margin: 0;
-        font-size: 2.25rem;
-        font-weight: 900;
-        letter-spacing: -0.03em;
-        background: linear-gradient(to bottom right, #fff, #94a3b8);
-        background-clip: text;
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        line-height: 1;
+        font-size: var(--t-xl);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        overflow-wrap: anywhere;
     }
-
-    .light .player-titles h2 {
-        background: linear-gradient(to bottom right, #1e293b, #64748b);
-        background-clip: text;
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
+    .title-with-link {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
     }
-
+    .view-profile-btn {
+        min-height: 44px;
+        padding: 0 4px;
+        color: var(--akzent);
+        font-size: var(--t-s);
+    }
+    .view-profile-btn:hover {
+        color: var(--akzent-hell);
+    }
     .player-titles .tag {
-        margin: 0.25rem 0 0;
-        font-family: 'JetBrains Mono', monospace;
-        color: #3b82f6;
-        font-weight: 700;
-        font-size: 1.1rem;
-        letter-spacing: 1px;
+        color: var(--leise);
+        margin-top: 4px;
     }
-
     .clan-info-small {
         display: flex;
         align-items: center;
-        gap: 1rem;
-        margin-top: 1rem;
-        font-size: 1.15rem;
-        font-weight: 850;
-        color: white;
-        background: linear-gradient(
-            135deg,
-            rgba(30, 41, 59, 0.8),
-            rgba(15, 23, 42, 0.9)
-        );
-        padding: 0.6rem 1.25rem;
-        border-radius: 16px;
-        border: 1px solid rgba(59, 130, 246, 0.25);
-        width: fit-content;
-        backdrop-filter: blur(12px);
-        box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.5);
-        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        gap: 8px;
+        margin-top: 8px;
+        font-size: var(--t-s);
     }
-
-    .clan-info-small:hover {
-        border-color: #3b82f6;
-        transform: translateY(-3px) scale(1.02);
-        box-shadow: 0 15px 35px -10px rgba(59, 130, 246, 0.3);
-    }
-
-    .light .clan-info-small {
-        background: rgba(255, 255, 255, 0.9);
-        border-color: rgba(0, 0, 0, 0.1);
-        color: #0f172a;
-    }
-
     .clan-info-small img {
-        width: 32px;
-        height: 32px;
-        filter: drop-shadow(0 0 12px rgba(59, 130, 246, 0.4));
+        width: 24px;
+        height: 24px;
+        object-fit: contain;
     }
-
     .th-display {
-        text-align: right;
         display: flex;
         flex-direction: column;
-        gap: 1rem;
+        align-items: flex-end;
+        gap: 4px;
+        flex: none;
+        font-family: Mono, monospace;
+        text-align: right;
     }
-
-    .th-level,
+    .th-level {
+        color: var(--eis);
+        font-size: var(--t-l);
+    }
     .bh-level {
-        background: linear-gradient(135deg, #3b82f6, #2563eb);
-        color: white;
-        padding: 0.75rem 1.5rem;
-        border-radius: 18px;
-        font-weight: 900;
-        font-size: 1.1rem;
-        box-shadow: 0 8px 20px -5px rgba(59, 130, 246, 0.5);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-
-    .bh-level {
-        background: linear-gradient(135deg, #8b5cf6, #7c3aed);
-        box-shadow: 0 8px 20px -5px rgba(139, 92, 246, 0.5);
-    }
-
-    .cr-level {
-        background: linear-gradient(135deg, #5865f2, #4752c4);
-        box-shadow: 0 8px 20px -5px rgba(88, 101, 242, 0.5);
+        color: var(--leise);
+        font-size: var(--t-s);
     }
 
     .modal-body {
-        padding: 1.5rem 2.5rem 2.5rem;
+        padding: 8px 32px 32px;
     }
-
     .stats-grid-large {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 1rem;
-        margin-bottom: 1rem;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px 24px;
+        padding: 24px 0;
+        border-bottom: 1px solid var(--linie);
     }
-
     .stats-grid-large.kickpoints-stats {
-        grid-template-columns: repeat(2, 1fr);
-        margin-bottom: 1.5rem;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-
     .stat-card {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        padding: 1.25rem 1rem;
-        border-radius: 20px;
         display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.35rem;
-        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-        backdrop-filter: blur(8px);
+        flex-direction: column-reverse;
+        min-width: 0;
     }
-
-    .stat-card:hover {
-        background: rgba(255, 255, 255, 0.06);
-        border-color: #3b82f6;
-        transform: translateY(-4px) scale(1.02);
-        box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.5);
-    }
-
-    .light .stat-card {
-        background: #f9fafb;
-        border-color: rgba(0, 0, 0, 0.05);
-    }
-
-    .stat-card .label {
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        color: rgba(255, 255, 255, 0.5);
-        font-weight: 700;
-        letter-spacing: 0.05em;
-    }
-
-    .light .stat-card .label {
-        color: rgba(0, 0, 0, 0.5);
-    }
-
     .stat-card .value {
-        font-size: 1.5rem;
-        font-weight: 900;
-        color: #3b82f6;
-        text-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+        font-family: Mono, monospace;
+        font-size: var(--t-zahl);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
     }
-
     .stat-card .value.danger {
-        color: #ef4444;
-        text-shadow: 0 0 20px rgba(239, 68, 68, 0.2);
+        color: #ffb4a8;
+    }
+    .stat-card .label {
+        font-size: var(--t-s);
+        color: var(--leise);
     }
 
     .detail-section {
-        margin-top: 1.5rem;
+        padding: 24px 0;
+        border-bottom: 1px solid var(--linie);
+    }
+    .detail-section:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+    }
+    .detail-section h3 {
+        font-size: var(--t-l);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        margin-bottom: 16px;
     }
 
-    /* Rang im Clan ändern */
+    /* Rang */
     .rang-knoepfe {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.5rem;
+        gap: 8px;
     }
-
     .rang-knopf {
         display: inline-flex;
         align-items: center;
-        gap: 0.5rem;
-        padding: 0.55rem 1rem;
-        border-radius: 10px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(255, 255, 255, 0.06);
-        color: rgba(255, 255, 255, 0.92);
-        font-weight: 700;
-        font-size: 0.9rem;
-        cursor: pointer;
-        transition:
-            background 0.18s ease,
-            border-color 0.18s ease,
-            transform 0.18s ease;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 999px;
+        box-shadow: inset 0 0 0 1px var(--rahmen);
+        font-size: var(--t-s);
     }
-
     .rang-knopf:hover:not(:disabled) {
-        background: rgba(255, 255, 255, 0.13);
-        border-color: rgba(255, 255, 255, 0.28);
-        transform: translateY(-1px);
+        background: rgba(255, 255, 255, 0.06);
     }
-
-    /* Der aktuelle Rang bleibt sichtbar, ist aber nicht anklickbar — sonst
-       müsste man raten, was gerade gilt. */
-    .rang-knopf.aktuell {
-        background: rgba(99, 179, 237, 0.22);
-        border-color: rgba(99, 179, 237, 0.55);
-        color: #cfe8ff;
-    }
-
     .rang-knopf:disabled {
         cursor: default;
-        opacity: 0.75;
+        opacity: 0.5;
     }
-
+    .rang-knopf.aktuell {
+        opacity: 1;
+        color: var(--eis);
+        box-shadow: inset 0 0 0 1px var(--eis);
+    }
     .rang-spinner {
-        width: 0.85rem;
-        height: 0.85rem;
-        border: 2px solid rgba(255, 255, 255, 0.3);
-        border-top-color: rgba(255, 255, 255, 0.9);
+        width: 12px;
+        height: 12px;
+        border: 2px solid var(--linie);
+        border-top-color: var(--akzent);
         border-radius: 50%;
-        animation: rang-dreht 0.7s linear infinite;
+        animation: rang-dreht 0.8s linear infinite;
     }
-
     @keyframes rang-dreht {
         to {
             transform: rotate(360deg);
         }
     }
-
     .rang-meldung {
-        margin: 0.85rem 0 0;
-        padding: 0.6rem 0.85rem;
-        border-radius: 10px;
-        font-size: 0.9rem;
-        font-weight: 600;
-        background: rgba(46, 204, 113, 0.16);
-        border: 1px solid rgba(46, 204, 113, 0.4);
-        color: #b8f0cf;
+        margin-top: 12px;
+        font-size: var(--t-s);
+        color: var(--eis);
     }
-
     .rang-meldung.fehler {
-        background: rgba(231, 76, 60, 0.16);
-        border-color: rgba(231, 76, 60, 0.42);
-        color: #ffc9c2;
+        color: #ffb4a8;
+    }
+    .rang-fusszeile {
+        margin-top: 12px;
+        font-size: var(--t-s);
+        color: var(--leise);
     }
 
-    /* Kickpunkte verwalten */
+    /* Kickpunkte */
+    .kickpoints-list {
+        border-top: 1px solid var(--linie);
+        margin-bottom: 16px;
+    }
+    .kickpoints-list:empty {
+        display: none;
+    }
+    .kp-item {
+        padding: 12px 0;
+        border-bottom: 1px solid var(--linie);
+    }
+    .kp-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+    }
+    .kp-reason {
+        font-weight: 600;
+    }
+    .kp-amount {
+        font-family: Mono, monospace;
+    }
+    .kp-amount.positive {
+        color: #ffb4a8;
+    }
+    .kp-amount.negative {
+        color: var(--eis);
+    }
+    .kp-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 16px;
+        margin-top: 4px;
+        font-size: var(--t-s);
+        color: var(--leise);
+    }
     .kp-aktionen {
         margin-left: auto;
-        display: inline-flex;
-        gap: 0.4rem;
+        display: flex;
+        gap: 8px;
     }
-
     .kp-knopf {
-        padding: 0.3rem 0.7rem;
-        border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(255, 255, 255, 0.06);
-        color: rgba(255, 255, 255, 0.9);
-        font-size: 0.78rem;
-        font-weight: 700;
-        cursor: pointer;
-        transition:
-            background 0.18s ease,
-            border-color 0.18s ease;
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 999px;
+        box-shadow: inset 0 0 0 1px var(--rahmen);
+        font-size: var(--t-s);
     }
-
     .kp-knopf:hover:not(:disabled) {
-        background: rgba(255, 255, 255, 0.13);
-        border-color: rgba(255, 255, 255, 0.28);
+        background: rgba(255, 255, 255, 0.06);
     }
-
     .kp-knopf:disabled {
         opacity: 0.5;
         cursor: default;
     }
-
     .kp-knopf-haupt {
-        background: rgba(99, 179, 237, 0.22);
-        border-color: rgba(99, 179, 237, 0.5);
-        color: #cfe8ff;
+        background: var(--akzent);
+        color: var(--bg);
+        box-shadow: none;
+        font-weight: 600;
     }
-
-    /* Löschen fragt einmal nach; die Bestätigung ist rot, damit sie sich vom
-       ersten Klick unterscheidet. */
+    .kp-knopf-haupt:hover:not(:disabled) {
+        background: var(--akzent-hell);
+    }
     .kp-knopf-warnung {
-        background: rgba(231, 76, 60, 0.22);
-        border-color: rgba(231, 76, 60, 0.5);
-        color: #ffc9c2;
+        box-shadow: inset 0 0 0 1px #ffb4a8;
+        color: #ffb4a8;
     }
-
-    .kp-oeffnen {
-        margin-top: 1rem;
-        padding: 0.55rem 1rem;
-        font-size: 0.9rem;
-    }
-
     .kp-neu {
-        margin-top: 1rem;
-        padding: 1rem;
-        border-radius: 14px;
-        background: rgba(255, 255, 255, 0.035);
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        margin-top: 16px;
     }
-
     .kp-gruende {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.4rem;
-        margin-bottom: 0.85rem;
+        gap: 8px;
+        margin-bottom: 16px;
     }
-
     .kp-grund {
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 999px;
+        box-shadow: inset 0 0 0 1px var(--linie);
+        font-size: var(--t-s);
         display: inline-flex;
         align-items: center;
-        gap: 0.4rem;
-        padding: 0.35rem 0.7rem;
-        border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(255, 255, 255, 0.05);
-        color: rgba(255, 255, 255, 0.85);
-        font-size: 0.8rem;
-        font-weight: 600;
-        cursor: pointer;
+        gap: 8px;
     }
-
     .kp-grund.gewaehlt {
-        background: rgba(99, 179, 237, 0.2);
-        border-color: rgba(99, 179, 237, 0.5);
-        color: #cfe8ff;
+        box-shadow: inset 0 0 0 1px var(--eis);
+        color: var(--eis);
     }
-
     .kp-grund-punkte {
-        opacity: 0.7;
-        font-variant-numeric: tabular-nums;
+        font-family: Mono, monospace;
+        color: var(--leise);
     }
-
     .kp-formular {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.5rem;
+        gap: 8px;
         align-items: center;
     }
-
     .kp-feld {
-        flex: 1 1 8rem;
+        min-height: 44px;
+        padding: 0 12px;
+        background: none;
+        color: var(--text);
+        border: 0;
+        border-bottom: 1px solid var(--rahmen);
+        font: inherit;
+        flex: 1 1 140px;
         min-width: 0;
-        padding: 0.45rem 0.7rem;
-        border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(0, 0, 0, 0.25);
-        color: white;
-        font-size: 0.88rem;
     }
-
+    .kp-feld:focus {
+        outline: none;
+        border-color: var(--akzent);
+    }
     .kp-feld-schmal {
-        flex: 0 0 4.5rem;
+        flex: 0 0 80px;
     }
 
-    :global(.modal-content.light) .kp-feld {
-        background: white;
-        border-color: rgba(0, 0, 0, 0.14);
-        color: #1a202c;
-    }
-
-    :global(.modal-content.light) .kp-knopf,
-    :global(.modal-content.light) .kp-grund {
-        border-color: rgba(0, 0, 0, 0.12);
-        background: rgba(0, 0, 0, 0.04);
-        color: rgba(0, 0, 0, 0.85);
-    }
-
-    .rang-fusszeile {
-        margin: 0.7rem 0 0;
-        font-size: 0.8rem;
-        line-height: 1.45;
-        color: rgba(255, 255, 255, 0.5);
-    }
-
-    :global(.modal-content.light) .rang-knopf {
-        border-color: rgba(0, 0, 0, 0.12);
-        background: rgba(0, 0, 0, 0.04);
-        color: rgba(0, 0, 0, 0.85);
-    }
-
-    :global(.modal-content.light) .rang-fusszeile {
-        color: rgba(0, 0, 0, 0.5);
-    }
-
-    .detail-section h3 {
-        font-size: 1.35rem;
-        font-weight: 900;
-        margin-bottom: 1rem;
-        display: flex;
-        align-items: center;
-        gap: 1.25rem;
-        color: white;
-        letter-spacing: -0.01em;
-    }
-
-    .light .detail-section h3 {
-        color: #111827;
-    }
-
-    .detail-section h3::after {
-        content: '';
-        flex-grow: 1;
-        height: 2px;
-        background: linear-gradient(
-            to right,
-            rgba(59, 130, 246, 0.3),
-            transparent
-        );
-        border-radius: 2px;
-    }
-
-    .light .detail-section h3::after {
-        background: linear-gradient(
-            to right,
-            rgba(59, 130, 246, 0.2),
-            transparent
-        );
-    }
-
-    /* Kickpoints History */
-    .kickpoints-list {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-    }
-
-    .kp-item {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        padding: 1rem 1.25rem;
-        border-radius: 16px;
-        transition: all 0.2s;
-    }
-
-    .kp-item:hover {
-        background: rgba(255, 255, 255, 0.05);
-        transform: translateX(4px);
-    }
-
-    .light .kp-item {
-        background: #f8fafc;
-        border-color: rgba(0, 0, 0, 0.05);
-    }
-
-    .kp-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 0.5rem;
-    }
-
-    .kp-reason {
-        font-weight: 800;
-        font-size: 1rem;
-        color: white;
-    }
-
-    .light .kp-reason {
-        color: #1e293b;
-    }
-
-    .kp-amount {
-        font-weight: 900;
-        font-size: 1rem;
-        padding: 0.25rem 0.75rem;
-        border-radius: 10px;
-    }
-
-    .kp-amount.positive {
-        color: #10b981;
-        background: rgba(16, 185, 129, 0.1);
-    }
-    .kp-amount.negative {
-        color: #ef4444;
-        background: rgba(239, 68, 68, 0.1);
-    }
-
-    .kp-footer {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-    }
-
-    .kp-date {
-        font-size: 0.8rem;
-        color: rgba(255, 255, 255, 0.5);
-        font-family: 'JetBrains Mono', monospace;
-    }
-
-    .light .kp-date {
-        color: rgba(0, 0, 0, 0.4);
-    }
-
-    .kp-desc {
-        font-size: 0.9rem;
-        color: rgba(255, 255, 255, 0.8);
-        line-height: 1.5;
-    }
-
-    .light .kp-desc {
-        color: rgba(0, 0, 0, 0.7);
-    }
-
-    /* Other Accounts */
-    .other-accounts-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-        gap: 1rem;
-    }
-
-    .other-account-btn {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        padding: 1.25rem;
-        border-radius: 20px;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 0.5rem;
-        cursor: pointer;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        text-align: left;
-        color: inherit;
-    }
-
-    .light .other-account-btn {
-        background: #f8fafc;
-        border-color: rgba(0, 0, 0, 0.05);
-    }
-
-    .other-account-btn:hover {
-        background: rgba(59, 130, 246, 0.1);
-        border-color: #3b82f6;
-        transform: translateY(-4px);
-        box-shadow: 0 10px 20px -10px rgba(59, 130, 246, 0.5);
-    }
-
-    .acc-name {
-        font-weight: 800;
-        font-size: 1rem;
-    }
-
-    .acc-tag {
-        font-size: 0.8rem;
-        color: #3b82f6;
-        font-family: 'JetBrains Mono', monospace;
-        font-weight: 600;
-    }
-
-    .light .acc-tag {
-        color: #2563eb;
-    }
-
-    /* Items Grids */
-    .items-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-        gap: 1.25rem;
-    }
-
-    .item-badge {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        padding: 1.5rem;
-        border-radius: 24px;
-        position: relative;
-        overflow: hidden;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        backdrop-filter: blur(4px);
-    }
-
-    .item-badge:hover {
-        background: rgba(255, 255, 255, 0.06);
-        border-color: rgba(255, 255, 255, 0.2);
-        transform: translateY(-4px);
-    }
-
-    .item-badge.maxed {
-        border-color: #fbbf24;
-        background: linear-gradient(
-            135deg,
-            rgba(251, 191, 36, 0.1),
-            rgba(180, 83, 9, 0.05)
-        );
-        box-shadow: 0 8px 24px -8px rgba(251, 191, 36, 0.25);
-    }
-
-    .item-badge.maxed::after {
-        content: 'MAX';
-        position: absolute;
-        top: 0.6rem;
-        right: 0.6rem;
-        background: #fbbf24;
-        color: #000;
-        font-size: 0.65rem;
-        font-weight: 900;
-        padding: 0.2rem 0.5rem;
-        border-radius: 6px;
-        box-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
-    }
-
-    .item-name {
-        display: block;
-        font-size: 1rem;
-        font-weight: 800;
-        margin-bottom: 0.5rem;
-        color: white;
-    }
-
-    .light .item-name {
-        color: #1e293b;
-    }
-
-    .item-level {
-        font-size: 0.9rem;
-        color: rgba(255, 255, 255, 0.5);
-        font-weight: 700;
-        font-family: 'JetBrains Mono', monospace;
-    }
-
-    .item-badge.maxed .item-level {
-        color: #fbbf24;
-    }
-
-    .progress-track {
-        height: 6px;
-        background: rgba(255, 255, 255, 0.05);
-        border-radius: 3px;
-        margin-top: 1rem;
-        overflow: hidden;
-    }
-
-    .progress-bar {
-        position: relative; /* Remove absolute positioning */
-        height: 100%;
-        background: #3b82f6;
-        box-shadow: 0 0 12px rgba(59, 130, 246, 0.5);
-        border-radius: 3px;
-        transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    .item-badge.maxed .progress-bar {
-        background: linear-gradient(to right, #f59e0b, #fbbf24);
-        box-shadow: 0 0 12px rgba(251, 191, 36, 0.6);
-    }
-
+    /* Weitere Accounts */
+    .other-accounts-grid,
     .other-accounts-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
+        border-top: 1px solid var(--linie);
     }
-
+    .other-account-btn,
     .other-acc-card {
         display: flex;
         align-items: center;
-        gap: 1rem;
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.05);
-        padding: 1rem;
-        border-radius: 16px;
-        cursor: pointer;
+        gap: 12px;
         width: 100%;
+        min-height: 52px;
+        padding: 8px 0;
         text-align: left;
-        transition: all 0.2s;
+        border-bottom: 1px solid var(--linie);
     }
-
-    .other-acc-card:hover {
-        background: rgba(255, 255, 255, 0.06);
-        border-color: rgba(59, 130, 246, 0.3);
-        transform: scale(1.02);
+    .other-account-btn:hover .acc-name,
+    .other-acc-card:hover .acc-name {
+        color: var(--akzent);
     }
-
     .acc-badge {
-        width: 32px;
-        height: 32px;
+        width: 28px;
+        height: 28px;
+        object-fit: contain;
     }
-
-    .acc-info {
-        flex-grow: 1;
-    }
-
     .acc-name {
-        font-weight: 700;
-        font-size: 1rem;
+        font-weight: 600;
     }
-
     .acc-tag {
-        font-size: 0.8rem;
-        color: rgba(255, 255, 255, 0.4);
-        font-family: 'JetBrains Mono', monospace;
+        font-family: Mono, monospace;
+        font-size: 0.8125rem;
+        color: var(--leise);
+    }
+    .other-account-btn {
+        justify-content: space-between;
     }
 
-    /* CR Specific */
+    /* Truppen, Helden, Zauber: Haarlinien-Raster mit dünnem Balken */
+    .items-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 12px 24px;
+    }
+    .item-badge {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 4px 8px;
+        font-size: var(--t-s);
+    }
+    .item-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .item-level {
+        font-family: Mono, monospace;
+        color: var(--leise);
+    }
+    .item-badge.maxed .item-level {
+        color: var(--eis);
+    }
+    .progress-track {
+        grid-column: 1 / -1;
+        height: 2px;
+        background: var(--linie);
+    }
+    .progress-bar {
+        height: 100%;
+        background: var(--leise);
+    }
+    .item-badge.maxed .progress-bar {
+        background: var(--eis);
+    }
+
+    /* Clash Royale / Brawl Stars */
     .arena-icon-container {
-        width: 100px;
-        height: 100px;
-        background: rgba(88, 101, 242, 0.1);
-        border: 2px solid rgba(88, 101, 242, 0.3);
-        border-radius: 24px;
+        width: 72px;
+        height: 72px;
         display: flex;
         align-items: center;
         justify-content: center;
         position: relative;
-        overflow: hidden;
+        flex: none;
     }
-
     .arena-img {
-        width: 80px;
-        height: 80px;
+        width: 72px;
+        height: 72px;
         object-fit: contain;
     }
-
     .arena-fallback-label {
         position: absolute;
-        font-size: 1.5rem;
-        font-weight: 900;
-        color: #5865f2;
-        text-shadow: 0 0 20px rgba(88, 101, 242, 0.5);
+        font-family: Mono, monospace;
+        color: var(--eis);
     }
-
     .deck-grid {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
-        gap: 1rem;
+        gap: 16px;
     }
-
     .card-item {
-        background: rgba(255, 255, 255, 0.03);
-        border-radius: 16px;
-        padding: 0.75rem;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 0.75rem;
-        transition: all 0.2s;
+        gap: 8px;
     }
-
-    .card-item:hover {
-        transform: translateY(-5px);
-        background: rgba(255, 255, 255, 0.08);
-    }
-
     .card-item img {
         width: 100%;
         height: auto;
-        border-radius: 8px;
     }
-
     .card-level {
-        font-size: 0.8rem;
-        font-weight: 800;
-        color: #fff;
-        background: #5865f2;
-        padding: 0.25rem 0.6rem;
-        border-radius: 8px;
+        font-family: Mono, monospace;
+        font-size: 0.8125rem;
+        color: var(--leise);
     }
-
-    .badges-grid-cr {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
-        gap: 1.25rem;
-    }
-
-    .badge-item-cr {
-        position: relative;
-        aspect-ratio: 1;
-        background: rgba(255, 255, 255, 0.03);
-        border-radius: 12px;
-        padding: 0.5rem;
-    }
-
-    .badge-item-cr img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-    }
-
+    .badges-grid-cr,
     .labels-list {
         display: flex;
         flex-wrap: wrap;
-        gap: 1rem;
+        gap: 12px 20px;
     }
-
+    .badge-item-cr img {
+        width: 48px;
+        height: 48px;
+        object-fit: contain;
+    }
     .label-badge {
-        background: rgba(255, 255, 255, 0.05);
-        padding: 0.6rem 1.25rem;
-        border-radius: 24px;
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 0.75rem;
-        font-size: 0.95rem;
-        font-weight: 700;
-        transition: all 0.2s;
+        gap: 8px;
+        font-size: var(--t-s);
     }
-
-    .label-badge:hover {
-        background: rgba(255, 255, 255, 0.1);
-        transform: scale(1.05);
-    }
-
     .label-badge img {
         width: 24px;
         height: 24px;
     }
 
     @media (max-width: 768px) {
+        .modal-backdrop {
+            padding: 0;
+            align-items: flex-end;
+        }
+        .modal-content {
+            max-width: none;
+            max-height: 94dvh;
+            border-radius: var(--radius) var(--radius) 0 0;
+        }
         .modal-header {
+            padding: 24px 64px 20px 20px;
             flex-direction: column;
-            padding: 1.5rem 1.25rem 1rem;
-            gap: 1rem;
+            gap: 12px;
         }
-
         .th-display {
-            text-align: left;
             flex-direction: row;
+            align-items: baseline;
+            gap: 16px;
         }
-
         .modal-body {
-            padding: 1rem 1.25rem 1.5rem;
+            padding: 4px 20px 32px;
         }
-
-        .stats-grid-large {
-            grid-template-columns: repeat(2, 1fr);
-            gap: 0.75rem;
-        }
-
+        .stats-grid-large,
         .stats-grid-large.kickpoints-stats {
-            grid-template-columns: repeat(2, 1fr);
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
-
-        .player-info-large {
-            gap: 1rem;
+        .stat-card .value {
+            font-size: 1.75rem;
         }
-
-        .league-icon-large {
-            width: 64px;
-            height: 64px;
+        .league-icon-large,
+        .arena-icon-container,
+        .arena-img {
+            width: 56px;
+            height: 56px;
         }
-
-        .player-titles h2 {
-            font-size: 1.6rem;
+        .deck-grid {
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
         }
     }
 </style>

@@ -68,6 +68,7 @@
     let loading = true;
     let error: string | null = null;
     let searchQuery = '';
+    let reiter: 'mitglieder' | 'top' | 'kickpunkte' = 'mitglieder';
     let selectedPlayer: Player | null = null;
     let playerDetailsLoading = false;
 
@@ -261,172 +262,134 @@
     }
 </script>
 
-<div class="club-detail-page" class:light={theme === 'light'}>
-    <button class="back-btn" on:click={() => dispatch('navigate', backPath.slice(1))}>
-        ← Zurück
-    </button>
-
+<div class="club-detail-page">
     {#if loading}
-        <div class="state">
-            <div class="spinner"></div>
-            <p>Club wird geladen …</p>
-        </div>
+        <section class="seitenkopf">
+            <h1 class="d">Club wird <span class="eis">geladen</span></h1>
+        </section>
+        <div class="state"><div class="spinner"></div></div>
     {:else if error}
-        <div class="state">
-            <p class="error">{error}</p>
-            <button class="retry-btn" on:click={fetchClubData}
-                >Erneut versuchen</button
-            >
+        <section class="seitenkopf">
+            <h1 class="d">Club nicht <span class="eis">verfügbar</span></h1>
+            <p class="neben">{error}</p>
+        </section>
+        <div class="abschnitt">
+            <button class="knopf" on:click={fetchClubData}>Erneut versuchen</button>
+            <button class="knopf zweit" on:click={() => dispatch('navigate', backPath.slice(1))}>Zurück</button>
         </div>
     {:else if club}
-        <div class="club-header" in:fade={{ duration: 200 }}>
-            {#if badgeUrl(club)}
-                <img
-                    class="club-badge"
-                    src={badgeUrl(club)}
-                    alt=""
-                    on:error={hideOnError}
-                />
-            {/if}
-            <div class="club-titles">
-                <h1>{club.nameDB || club.name}</h1>
-                <span class="club-tag">{club.tag}</span>
+        <section class="seitenkopf kopf-club">
+            <div class="titel">
+                {#if badgeUrl(club)}
+                    <img class="wappen" src={badgeUrl(club)} alt="" on:error={hideOnError} />
+                {/if}
+                <h1 class="d">{club.nameDB || club.name}<br /><span class="eis">Club</span></h1>
+            </div>
+            <div class="neben">
+                <span class="mono">{club.tag}</span>
                 {#if club.description}
-                    <p class="club-description">{club.description}</p>
+                    <p class="beschreibung">{club.description}</p>
                 {/if}
             </div>
+        </section>
+
+        <section class="kennzahlen">
+            <div><b>{(club.trophies || 0).toLocaleString('de-DE')}</b><span>Trophäen gesamt</span></div>
+            <div><b>{(club.requiredTrophies || 0).toLocaleString('de-DE')}</b><span>Benötigte Trophäen</span></div>
+            <div><b>{members.length} / 30</b><span>Mitglieder</span></div>
+            <div><b class="text">{clubTypeDisplay(club.type)}</b><span>Beitritt</span></div>
+        </section>
+
+        <div class="reiter viele" role="tablist">
+            <button role="tab" aria-selected={reiter === 'mitglieder'} class:aktiv={reiter === 'mitglieder'} on:click={() => (reiter = 'mitglieder')}>Mitglieder</button>
+            <button role="tab" aria-selected={reiter === 'top'} class:aktiv={reiter === 'top'} on:click={() => (reiter = 'top')}>Meiste Trophäen</button>
+            {#if hasPrivilegedAccess && (club.maxKickpoints || club.kickpointReasons?.length)}
+                <button role="tab" aria-selected={reiter === 'kickpunkte'} class:aktiv={reiter === 'kickpunkte'} on:click={() => (reiter = 'kickpunkte')}>Kickpunkte</button>
+            {/if}
         </div>
 
-        <div class="stats-grid">
-            <div class="stat-card">
-                <span class="label">Trophäen gesamt</span>
-                <span class="value"
-                    >{(club.trophies || 0).toLocaleString('de-DE')}</span
-                >
-            </div>
-            <div class="stat-card">
-                <span class="label">Benötigte Trophäen</span>
-                <span class="value"
-                    >{(club.requiredTrophies || 0).toLocaleString('de-DE')}</span
-                >
-            </div>
-            <div class="stat-card">
-                <span class="label">Mitglieder</span>
-                <span class="value">{members.length} / 30</span>
-            </div>
-            <div class="stat-card">
-                <span class="label">Beitritt</span>
-                <span class="value small">{clubTypeDisplay(club.type)}</span>
-            </div>
-        </div>
-
-        {#if hasPrivilegedAccess && (club.maxKickpoints || club.kickpointReasons?.length)}
-            <div class="panel">
-                <h2>Kickpunkte</h2>
-                <div class="kp-meta">
-                    {#if club.maxKickpoints}
-                        <span>Grenze: <strong>{club.maxKickpoints}</strong></span>
-                    {/if}
-                    {#if club.kickpointsExpireAfterDays}
-                        <span
-                            >Verfallen nach:
-                            <strong>{club.kickpointsExpireAfterDays} Tagen</strong
-                            ></span
-                        >
-                    {/if}
-                </div>
+        {#if reiter === 'kickpunkte' && hasPrivilegedAccess && (club.maxKickpoints || club.kickpointReasons?.length)}
+            <section class="bereich">
+                {#if club.maxKickpoints || club.kickpointsExpireAfterDays}
+                    <div class="kennzahlen eng">
+                        {#if club.maxKickpoints}
+                            <div><b>{club.maxKickpoints}</b><span>Grenze</span></div>
+                        {/if}
+                        {#if club.kickpointsExpireAfterDays}
+                            <div><b>{club.kickpointsExpireAfterDays} Tage</b><span>Verfall nach</span></div>
+                        {/if}
+                    </div>
+                {/if}
                 {#if club.kickpointReasons?.length}
-                    <ul class="kp-reasons">
-                        {#each club.kickpointReasons as reason}
-                            <li>
+                    <div class="liste">
+                        {#each [...club.kickpointReasons].sort((a, b) => b.amount - a.amount) as reason}
+                            <div class="zeile kp-zeile">
                                 <span>{reason.name}</span>
-                                <span class="kp-amount">{reason.amount}</span>
-                            </li>
+                                <span class="mono">+{reason.amount}</span>
+                            </div>
                         {/each}
-                    </ul>
+                    </div>
                 {/if}
-            </div>
-        {/if}
-
-        {#if topByTrophies.length > 0}
-            <div class="panel">
-                <h2>Meiste Trophäen</h2>
-                <ol class="top-list">
+            </section>
+        {:else if reiter === 'top'}
+            <section class="bereich">
+                <div class="liste">
                     {#each topByTrophies as m, i}
-                        <li>
-                            <span class="platz">{i + 1}.</span>
-                            <span class="top-name">{getPlayerName(m)}</span>
-                            <span class="top-wert"
-                                >{(m.trophies || 0).toLocaleString('de-DE')}</span
-                            >
-                        </li>
+                        <div class="zeile kp-zeile">
+                            <span><span class="mono leise platz">{i + 1}.</span> {getPlayerName(m)}</span>
+                            <span class="mono">{(m.trophies || 0).toLocaleString('de-DE')}</span>
+                        </div>
+                    {:else}
+                        <p class="hinweis">Keine Mitglieder.</p>
                     {/each}
-                </ol>
-            </div>
-        {/if}
+                </div>
+            </section>
+        {:else}
+            <section class="bereich">
+                <div class="werkzeug">
+                    <h2 class="titel-m">{filteredMembers.length} Mitglieder</h2>
+                    <input class="suche" type="search" aria-label="Mitglieder suchen" placeholder="Name oder Tag suchen" bind:value={searchQuery} />
+                </div>
 
-        <div class="panel">
-            <div class="panel-head">
-                <h2>Mitglieder ({filteredMembers.length})</h2>
-                <input
-                    class="search"
-                    type="text"
-                    placeholder="Name oder Tag …"
-                    bind:value={searchQuery}
-                />
-            </div>
-
-            <div class="member-list">
-                {#each filteredMembers as member (member.tag)}
-                    <button
-                        class="member-row"
-                        class:limit={hasKickpointAccess &&
-                            isAtKickpointLimit(member)}
-                        on:click={() => selectPlayer(member)}
-                    >
-                        {#if icon(member.icon?.id)}
-                            <img
-                                class="member-icon"
-                                src={icon(member.icon?.id)}
-                                alt=""
-                                on:error={hideOnError}
-                            />
-                        {/if}
-                        <span class="member-name">
-                            {getPlayerName(member)}
-                            {#if member.isLinked || member.userId}
-                                <span class="linked" title="Mit Discord verknüpft"
-                                    >●</span
-                                >
-                            {/if}
-                        </span>
-                        <span class="member-tag">{member.tag}</span>
-                        <span class="member-role" class:falsch={rangFalsch(member)}>
-                            {getRoleDisplay(member.role, 'bs')}
-                            {#if rangFalsch(member)}
-                                <span
-                                    class="hinweis"
-                                    title="Im Spiel steht ein anderer Rang als beim Bot: {getRoleDisplay(
-                                        member.upstream_role || '',
-                                        'bs',
-                                    )}">⚠</span
-                                >
-                            {/if}
-                        </span>
-                        {#if hasKickpointAccess}
-                            <span class="member-kp"
-                                >{getActiveKickpointSum(member)} KP</span
-                            >
-                        {/if}
-                        <span class="member-trophies"
-                            >{(member.trophies || 0).toLocaleString('de-DE')}</span
+                <div class="liste mitglieder">
+                    {#each filteredMembers as member (member.tag)}
+                        <button
+                            class="zeile mitglied"
+                            class:limit={hasKickpointAccess && isAtKickpointLimit(member)}
+                            class:kp={hasKickpointAccess}
+                            on:click={() => selectPlayer(member)}
                         >
-                    </button>
-                {:else}
-                    <p class="leer">Keine Mitglieder gefunden.</p>
-                {/each}
-            </div>
-        </div>
+                            {#if icon(member.icon?.id)}
+                                <img class="symbol" src={icon(member.icon?.id)} alt="" on:error={hideOnError} />
+                            {:else}
+                                <span class="symbol"></span>
+                            {/if}
+                            <span class="wer">
+                                <span class="name">
+                                    {getPlayerName(member)}
+                                    {#if member.isLinked || member.userId}
+                                        <span class="verknuepft-punkt" title="Mit Discord verknüpft" aria-label="Mit Discord verknüpft"></span>
+                                    {/if}
+                                </span>
+                                <span class="tag mono leise">{member.tag}</span>
+                            </span>
+                            <span class="rolle" class:falsch={rangFalsch(member)}>
+                                {getRoleDisplay(member.role, 'bs')}
+                                {#if rangFalsch(member)}
+                                    <span class="abw">Im Spiel statt: {getRoleDisplay(member.upstream_role || '', 'bs')}</span>
+                                {/if}
+                            </span>
+                            {#if hasKickpointAccess}
+                                <span class="mono leise kpzahl" class:rot={isAtKickpointLimit(member)}>{getActiveKickpointSum(member)} KP</span>
+                            {/if}
+                            <span class="mono troph">{(member.trophies || 0).toLocaleString('de-DE')}</span>
+                        </button>
+                    {:else}
+                        <p class="hinweis">Keine Mitglieder gefunden.</p>
+                    {/each}
+                </div>
+            </section>
+        {/if}
     {/if}
 </div>
 
@@ -452,281 +415,183 @@
 
 <style>
     .club-detail-page {
-        max-width: 1100px;
-        margin: 0 auto;
-        padding: 1rem 1.5rem 4rem;
-        color: #dcddde;
+        color: var(--text);
     }
-
-    .club-detail-page.light {
-        color: #2e3338;
-    }
-
-    .back-btn,
-    .retry-btn {
-        background: rgba(241, 176, 25, 0.12);
-        color: #f1b019;
-        border: 1px solid rgba(241, 176, 25, 0.25);
-        border-radius: 8px;
-        padding: 0.5rem 1rem;
-        cursor: pointer;
-        font-size: 0.95rem;
-    }
-
-    .back-btn:hover,
-    .retry-btn:hover {
-        background: rgba(241, 176, 25, 0.2);
-    }
-
     .state {
         display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 1rem;
-        min-height: 300px;
         justify-content: center;
+        padding: 64px var(--rand);
     }
-
-    .error {
-        color: #ed4245;
-    }
-
     .spinner {
-        width: 36px;
-        height: 36px;
-        border: 3px solid rgba(241, 176, 25, 0.2);
-        border-top-color: #f1b019;
+        width: 32px;
+        height: 32px;
+        border: 3px solid var(--linie);
+        border-top-color: var(--akzent);
         border-radius: 50%;
         animation: spin 0.9s linear infinite;
     }
-
     @keyframes spin {
         to {
             transform: rotate(360deg);
         }
     }
-
-    .club-header {
+    .abschnitt {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+    .kopf-club .titel {
+        grid-column: 1 / 9;
         display: flex;
         align-items: center;
-        gap: 1.5rem;
-        margin: 1.5rem 0;
+        gap: 24px;
     }
-
-    .club-badge {
-        width: 96px;
-        height: 96px;
+    .kopf-club .titel h1 {
+        grid-column: auto;
+        overflow-wrap: anywhere;
+    }
+    .wappen {
+        width: 72px;
+        height: 72px;
         object-fit: contain;
+        flex: none;
     }
-
-    .club-titles h1 {
+    .kopf-club .neben {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .beschreibung {
         margin: 0;
-        font-size: 2rem;
-    }
-
-    .club-tag {
-        color: #8e9297;
-        font-family: monospace;
-    }
-
-    .club-description {
-        margin: 0.5rem 0 0;
-        max-width: 60ch;
-        color: #b9bbbe;
+        font-size: var(--t-s);
         white-space: pre-wrap;
+        max-width: 48ch;
     }
-
-    .stats-grid {
+    .kennzahlen {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-        gap: 1rem;
-        margin-bottom: 1.5rem;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 24px;
+        padding: 32px var(--rand);
+        border-bottom: 1px solid var(--linie);
     }
-
-    .stat-card,
-    .panel {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.06);
-        border-radius: 12px;
-        padding: 1rem 1.25rem;
+    .kennzahlen.eng {
+        grid-template-columns: repeat(2, minmax(0, 220px));
+        padding: 0 0 24px;
+        border: 0;
     }
-
-    .club-detail-page.light .stat-card,
-    .club-detail-page.light .panel {
-        background: rgba(0, 0, 0, 0.03);
-        border-color: rgba(0, 0, 0, 0.08);
+    .kennzahlen b {
+        display: block;
+        font-family: Mono, monospace;
+        font-weight: 400;
+        font-size: var(--t-zahl);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
     }
-
-    .stat-card {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-    }
-
-    .stat-card .label {
-        font-size: 0.8rem;
-        color: #8e9297;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-    }
-
-    .stat-card .value {
-        font-size: 1.5rem;
-        font-weight: 700;
-        color: #f1b019;
-    }
-
-    .stat-card .value.small {
-        font-size: 1.1rem;
-    }
-
-    .panel {
-        margin-bottom: 1.5rem;
-    }
-
-    .panel h2 {
-        margin: 0 0 0.75rem;
-        font-size: 1.15rem;
-    }
-
-    .panel-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 1rem;
-        flex-wrap: wrap;
-    }
-
-    .search {
-        background: rgba(0, 0, 0, 0.25);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 8px;
-        padding: 0.45rem 0.75rem;
-        color: inherit;
-        min-width: 200px;
-    }
-
-    .kp-meta {
-        display: flex;
-        gap: 1.5rem;
-        flex-wrap: wrap;
-        margin-bottom: 0.75rem;
-        color: #b9bbbe;
-    }
-
-    .kp-reasons {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-    }
-
-    .kp-reasons li {
-        display: flex;
-        justify-content: space-between;
-        gap: 1rem;
-        padding: 0.35rem 0;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    .kp-amount {
-        color: #f1b019;
+    .kennzahlen b.text {
+        font-family: inherit;
         font-weight: 600;
     }
-
-    .top-list {
-        margin: 0;
-        padding: 0;
-        list-style: none;
+    .kennzahlen span {
+        font-size: var(--t-s);
+        color: var(--leise);
+    }
+    .bereich {
+        padding: 32px var(--rand) 64px;
+    }
+    .werkzeug {
         display: flex;
-        flex-direction: column;
-        gap: 0.4rem;
-    }
-
-    .top-list li {
-        display: grid;
-        grid-template-columns: 2rem 1fr auto;
-        gap: 0.75rem;
+        justify-content: space-between;
         align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
     }
-
+    .titel-m {
+        margin: 0;
+        font-size: var(--t-xl);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+    }
+    .suche {
+        background: none;
+        border: 0;
+        border-bottom: 1px solid var(--rahmen);
+        color: var(--text);
+        font: inherit;
+        min-height: 44px;
+        min-width: 240px;
+        padding: 4px 0;
+    }
+    .suche:focus-visible {
+        outline: none;
+        border-color: var(--akzent);
+    }
+    .kp-zeile {
+        grid-template-columns: minmax(0, 1fr) auto;
+        cursor: default;
+    }
     .platz {
-        color: #8e9297;
+        display: inline-block;
+        min-width: 2.5ch;
     }
-
-    .top-wert {
-        color: #f1b019;
-        font-weight: 600;
-    }
-
-    .member-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.3rem;
-        margin-top: 0.75rem;
-    }
-
-    .member-row {
-        display: grid;
-        grid-template-columns: 32px minmax(120px, 1fr) auto auto auto auto;
-        gap: 0.75rem;
-        align-items: center;
+    .mitglieder .mitglied {
+        grid-template-columns: 44px minmax(0, 1fr) 200px 64px 80px;
         width: 100%;
         text-align: left;
-        background: transparent;
-        border: 1px solid transparent;
-        border-radius: 8px;
-        padding: 0.45rem 0.6rem;
         color: inherit;
         cursor: pointer;
-        font-size: 0.95rem;
     }
-
-    .member-row:hover {
-        background: rgba(241, 176, 25, 0.08);
-        border-color: rgba(241, 176, 25, 0.2);
+    .mitglieder .mitglied:not(.kp) {
+        grid-template-columns: 44px minmax(0, 1fr) 200px 80px;
     }
-
-    .member-row.limit {
-        border-color: rgba(237, 66, 69, 0.45);
+    .symbol {
+        width: 44px;
+        height: 44px;
+        object-fit: contain;
     }
-
-    .member-icon {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
+    .wer {
+        min-width: 0;
     }
-
-    .member-tag,
-    .member-role,
-    .member-kp {
-        color: #8e9297;
-        font-size: 0.85rem;
-    }
-
-    .member-role.falsch {
-        color: #faa61a;
-    }
-
-    .member-trophies {
-        color: #f1b019;
+    .mitglied .name {
+        font-size: var(--t-l);
         font-weight: 600;
-        min-width: 5ch;
-        text-align: right;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        overflow-wrap: anywhere;
     }
-
-    .linked {
-        color: #5865f2;
-        font-size: 0.7rem;
+    .verknuepft-punkt {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--eis);
+        margin-left: 6px;
         vertical-align: middle;
     }
-
-    .leer {
-        color: #8e9297;
+    .rolle {
+        font-size: var(--t-s);
+        color: var(--leise);
     }
-
+    .rolle.falsch {
+        color: var(--text);
+    }
+    .rolle .abw {
+        display: block;
+        color: var(--eis);
+    }
+    .mitglied .troph,
+    .mitglied .kpzahl {
+        text-align: right;
+    }
+    .kpzahl.rot {
+        color: #ffb4a8;
+    }
+    .mitglied.limit {
+        box-shadow: inset 2px 0 0 #ff8a7a;
+    }
+    :global(.mitglieder .zeile:hover) {
+        background: rgba(255, 255, 255, 0.04);
+    }
     .modal-backdrop {
         position: fixed;
         inset: 0;
@@ -736,12 +601,47 @@
         justify-content: center;
         z-index: 1000;
     }
-
     .modal-loading {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 1rem;
-        color: #dcddde;
+        gap: 16px;
+        color: var(--text);
+    }
+
+    @media (max-width: 760px) {
+        .kopf-club .titel {
+            grid-column: 1 / -1;
+        }
+        .kennzahlen {
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        .kennzahlen b {
+            font-size: 1.5rem;
+        }
+        .kennzahlen b.text {
+            font-size: 1.25rem;
+        }
+        .mitglieder .mitglied,
+        .mitglieder .mitglied:not(.kp) {
+            grid-template-columns: 44px minmax(0, 1fr) auto;
+            gap: 4px 12px;
+        }
+        .mitglied .rolle {
+            grid-column: 2 / 3;
+            grid-row: 2;
+        }
+        .mitglied .kpzahl {
+            grid-column: 3;
+            grid-row: 2;
+        }
+        .mitglied .troph {
+            grid-column: 3;
+            grid-row: 1;
+        }
+        .suche {
+            width: 100%;
+        }
     }
 </style>

@@ -1,6 +1,5 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { fade, slide } from 'svelte/transition';
 
     export let theme: 'dark' | 'light';
     export let apiBaseUrl: string;
@@ -269,518 +268,229 @@
     }
 </script>
 
-<div class="cwl-page {theme}" in:fade={{ duration: 300 }}>
-    <div class="bg-glow"></div>
-    <div class="container">
-        <header>
-            <h1>Clankriegsliga</h1>
-            <p>Übersicht der CWL-Leistung unserer CoC Clans</p>
-        </header>
+<div class="cwl-seite">
+    <section class="seitenkopf">
+        <h1 class="d">CWL</h1>
+        <p class="neben">
+            Clankriegsliga: Liga und Platzierung unserer CoC-Clans, dazu die letzten Saisons.
+        </p>
+    </section>
 
-        {#if loading}
-            <div class="loading-container">
-                <div class="spinner"></div>
-                <p>Lade CWL Daten...</p>
-            </div>
-        {:else if error}
-            <div class="error-container">
-                <div class="error-card">
-                    <span class="error-icon">⚠️</span>
-                    <p>{error}</p>
+    {#if loading}
+        <p class="hinweis rand-x">CWL-Daten werden geladen …</p>
+    {:else if error}
+        <p class="fehler rand-x" role="alert">
+            CWL-Daten konnten nicht geladen werden ({error}).
+        </p>
+    {:else if groupedClans.length === 0}
+        <p class="hinweis rand-x">Aktuell sind keine CWL-Daten vorhanden.</p>
+    {:else}
+        {#each groupedClans as { parentTag, parentName, clans } (parentTag)}
+            <section class="abschnitt gruppe">
+                <div class="abschnitt-kopf">
+                    <h2>{parentName}</h2>
                 </div>
-            </div>
-        {:else}
-            {#each groupedClans as { parentTag, parentName, clans }}
-                <section class="clan-group">
-                    <h2 class="group-title">
-                        {parentName}
-                    </h2>
-
-                    <div class="clans-grid">
-                        {#each clans as entry}
-                            <div class="clan-stats-card">
-                                <div class="clan-header">
-                                    <div class="clan-title-row">
-                                        {#if entry.clan.badge_url}
+                <div class="liste">
+                    {#each clans as entry (entry.clan.clan_tag)}
+                        {@const current = entry.history[0]}
+                        {@const trend = getLeagueTrend(entry.history)}
+                        <div class="cwl-clan">
+                            <div class="cwl-zeile">
+                                {#if entry.clan.badge_url}
+                                    <img
+                                        src={entry.clan.badge_url}
+                                        alt=""
+                                        class="wappen"
+                                        width="32"
+                                        height="32"
+                                    />
+                                {:else}
+                                    <span class="wappen"></span>
+                                {/if}
+                                <span class="wer">
+                                    <span class="name">{entry.clan.name}</span>
+                                    <span class="tag mono unter"
+                                        >{entry.clan.clan_tag}</span
+                                    >
+                                </span>
+                                {#if current}
+                                    <span class="liga">
+                                        {#if getLocalBadgeUrl(current.league_name)}
                                             <img
-                                                src={entry.clan.badge_url}
+                                                src={getLocalBadgeUrl(
+                                                    current.league_name,
+                                                )}
                                                 alt=""
-                                                class="clan-badge"
+                                                class="liga-icon"
+                                                width="24"
+                                                height="24"
                                             />
                                         {/if}
-                                        <div class="clan-info-text">
-                                            <h3 class="clan-name">
-                                                {entry.clan.name}
-                                            </h3>
-                                            <span class="clan-tag"
-                                                >{entry.clan.clan_tag}</span
+                                        <span>{current.league_name || 'Ohne Liga'}</span>
+                                        {#if trend === 'up'}
+                                            <span class="trend auf" title="Aufgestiegen"
+                                                >Aufstieg</span
                                             >
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="league-info">
-                                    {#if entry.history.length > 0}
-                                        {@const current = entry.history[0]}
-                                        <div class="current-league">
-                                            <div class="league-badge-container">
-                                                {#if getLocalBadgeUrl(current.league_name)}
-                                                    <img
-                                                        src={getLocalBadgeUrl(
-                                                            current.league_name,
-                                                        )}
-                                                        alt={current.league_name}
-                                                        class="league-badge"
-                                                    />
-                                                {:else}
-                                                    <div class="no-badge"></div>
-                                                {/if}
-                                            </div>
-                                            <div class="league-details">
-                                                <span class="league-label"
-                                                    >Aktuell:</span
-                                                >
-                                                <div class="league-name-row">
-                                                    <span class="league-value"
-                                                        >{current.league_name ||
-                                                            'N/A'}</span
-                                                    >
-
-                                                    {#if getLeagueTrend(entry.history) === 'up'}
-                                                        <span
-                                                            class="trend up"
-                                                            title="Aufgestiegen"
-                                                            >▲</span
-                                                        >
-                                                    {:else if getLeagueTrend(entry.history) === 'down'}
-                                                        <span
-                                                            class="trend down"
-                                                            title="Abgestiegen"
-                                                            >▼</span
-                                                        >
-                                                    {/if}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    {:else}
-                                        <p class="no-data">
-                                            Keine CWL-Daten vorhanden
-                                        </p>
-                                    {/if}
-                                </div>
-
-                                {#if entry.history.length > 0}
-                                    <div class="history-table-wrapper">
-                                        <table class="history-table">
-                                            <thead>
-                                                <tr>
-                                                    <th>Saison</th>
-                                                    <th>Liga</th>
-                                                    <th>Rank</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {#each entry.history.slice(0, 5) as stat}
-                                                    <tr>
-                                                        <td>{stat.season}</td>
-                                                        <td>
-                                                            <div
-                                                                class="table-league-cell"
-                                                            >
-                                                                {#if getLocalBadgeUrl(stat.league_name)}
-                                                                    <img
-                                                                        src={getLocalBadgeUrl(
-                                                                            stat.league_name,
-                                                                        )}
-                                                                        alt=""
-                                                                        class="table-badge"
-                                                                    />
-                                                                {/if}
-                                                                <span
-                                                                    >{stat.league_name ||
-                                                                        '-'}</span
-                                                                >
-                                                            </div>
-                                                        </td>
-                                                        <td
-                                                            >{stat.rank ||
-                                                                '-'}</td
-                                                        >
-                                                    </tr>
-                                                {/each}
-                                            </tbody>
-                                        </table>
-                                    </div>
+                                        {:else if trend === 'down'}
+                                            <span class="trend ab" title="Abgestiegen"
+                                                >Abstieg</span
+                                            >
+                                        {/if}
+                                    </span>
+                                {:else}
+                                    <span class="liga unter">Keine CWL-Daten</span>
                                 {/if}
                             </div>
-                        {/each}
-                    </div>
-                </section>
-            {/each}
-        {/if}
-    </div>
+
+                            {#if entry.history.length > 0}
+                                <table class="tabelle verlauf">
+                                    <thead>
+                                        <tr>
+                                            <th>Saison</th>
+                                            <th>Liga</th>
+                                            {#if entry.history.some((h) => h.rank)}<th class="r">Platz</th>{/if}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {#each entry.history.slice(0, 5) as stat}
+                                            <tr>
+                                                <td class="mono">{stat.season}</td>
+                                                <td>
+                                                    <span class="liga-zelle">
+                                                        {#if getLocalBadgeUrl(stat.league_name)}
+                                                            <img
+                                                                src={getLocalBadgeUrl(
+                                                                    stat.league_name,
+                                                                )}
+                                                                alt=""
+                                                                class="liga-icon klein"
+                                                                width="20"
+                                                                height="20"
+                                                            />
+                                                        {/if}
+                                                        {stat.league_name || '–'}
+                                                    </span>
+                                                </td>
+                                                {#if entry.history.some((h) => h.rank)}<td class="mono r">{stat.rank || '–'}</td>{/if}
+                                            </tr>
+                                        {/each}
+                                    </tbody>
+                                </table>
+                            {/if}
+                        </div>
+                    {/each}
+                </div>
+            </section>
+        {/each}
+    {/if}
 </div>
 
 <style>
-    .cwl-page {
-        min-height: 100vh;
-        padding-top: 100px;
-        padding-bottom: 50px;
-        color: white;
-        position: relative;
-        overflow: hidden;
+    .rand-x {
+        padding-left: var(--rand);
+        padding-right: var(--rand);
+        margin-top: 32px;
     }
-
-    .bg-glow {
-        position: absolute;
-        top: 0;
-        left: 50%;
-        transform: translateX(-50%);
-        width: 100%;
-        height: 600px;
-        background: radial-gradient(
-            circle at 50% 0%,
-            rgba(88, 101, 242, 0.15) 0%,
-            transparent 70%
-        );
-        pointer-events: none;
-        z-index: 0;
+    .gruppe {
+        padding-top: 48px;
+        padding-bottom: 48px;
     }
-
-    .container {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 0 20px;
-        position: relative;
-        z-index: 1;
+    .gruppe :global(.abschnitt-kopf) {
+        margin-bottom: 16px;
     }
-
-    header {
-        text-align: center;
-        margin-bottom: 50px;
+    .gruppe :global(.abschnitt-kopf h2) {
+        font-size: var(--t-xl);
+        letter-spacing: -0.02em;
     }
-
-    header h1 {
-        font-size: 3rem;
-        font-weight: 900;
-        margin-bottom: 10px;
-        background: linear-gradient(
-            135deg,
-            #fff 0%,
-            rgba(255, 255, 255, 0.7) 100%
-        );
-        background-clip: text;
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
+    .cwl-clan {
+        border-bottom: 1px solid var(--linie);
+        padding: 16px 0 8px;
     }
-
-    .cwl-page.light header h1 {
-        background: linear-gradient(135deg, #1e293b 0%, #64748b 100%);
-        background-clip: text;
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-
-    header p {
-        color: rgba(255, 255, 255, 0.6);
-        font-size: 1.2rem;
-    }
-
-    .cwl-page.light header p {
-        color: #64748b;
-    }
-
-    .clan-group {
-        margin-bottom: 220px;
-    }
-
-    .group-title {
-        font-size: 2.2rem;
-        font-weight: 950;
-        margin: 120px 0 50px;
-        color: #fff;
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 25px;
-        text-transform: uppercase;
-        letter-spacing: 4px;
-        text-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
-        position: relative;
-    }
-
-    .group-title::before {
-        content: '';
-        width: 16px;
-        height: 16px;
-        background: #5865f2;
-        border-radius: 4px;
-        transform: rotate(45deg);
-        box-shadow:
-            0 0 25px #5865f2,
-            0 0 50px rgba(88, 101, 242, 0.3);
-    }
-
-    .group-title::after {
-        content: '';
-        flex: 1;
-        height: 2px;
-        background: linear-gradient(
-            90deg,
-            rgba(88, 101, 242, 0.6) 0%,
-            rgba(88, 101, 242, 0.2) 50%,
-            transparent 100%
-        );
-    }
-
-    .cwl-page.light .group-title {
-        color: #1e293b;
-    }
-
-    .clans-grid {
+    .cwl-zeile {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-        gap: 25px;
-    }
-
-    .clan-stats-card {
-        background: rgba(30, 41, 59, 0.4);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 24px;
-        padding: 30px;
-        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-        position: relative;
-        overflow: hidden;
-    }
-
-    .clan-stats-card::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 4px;
-        background: linear-gradient(90deg, #5865f2, #818cf8);
-        opacity: 0;
-        transition: opacity 0.3s ease;
-    }
-
-    .clan-stats-card:hover {
-        transform: translateY(-8px);
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-        border-color: rgba(88, 101, 242, 0.3);
-    }
-
-    .clan-stats-card:hover::before {
-        opacity: 1;
-    }
-
-    .cwl-page.light .clan-stats-card {
-        background: rgba(255, 255, 255, 0.8);
-        border-color: rgba(0, 0, 0, 0.05);
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03);
-        color: #1e293b;
-    }
-
-    .clan-header {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        margin-bottom: 25px;
-        gap: 4px;
-    }
-
-    .clan-title-row {
-        display: flex;
+        grid-template-columns: 32px minmax(0, 1fr) auto;
+        gap: 16px;
         align-items: center;
-        gap: 15px;
+        min-height: 48px;
     }
-
-    .clan-badge {
-        width: 48px;
-        height: 48px;
+    .wappen {
+        width: 32px;
+        height: 32px;
         object-fit: contain;
     }
-
-    .clan-info-text {
+    .wer {
         display: flex;
         flex-direction: column;
+        min-width: 0;
     }
-
-    .clan-name {
-        font-size: 1.6rem;
-        font-weight: 800;
-        margin: 0;
-        letter-spacing: -0.5px;
+    .name {
+        font-size: var(--t-l);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        overflow-wrap: anywhere;
     }
-
-    .clan-tag {
-        font-family: monospace;
-        color: rgba(255, 255, 255, 0.4);
-        font-size: 0.9rem;
-    }
-
-    .cwl-page.light .clan-tag {
-        color: #64748b;
-    }
-
-    .current-league {
-        display: flex;
-        align-items: center;
-        gap: 20px;
-        margin-bottom: 30px;
-        padding: 20px;
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.05);
-        border-radius: 20px;
-    }
-
-    .league-badge-container {
-        width: 64px;
-        height: 64px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        filter: drop-shadow(0 0 10px rgba(0, 0, 0, 0.3));
-    }
-
-    .league-badge {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-        transition: transform 0.3s ease;
-    }
-
-    .clan-stats-card:hover .league-badge {
-        transform: scale(1.1) rotate(5deg);
-    }
-
-    .league-details {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-    }
-
-    .league-label {
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        color: rgba(255, 255, 255, 0.5);
-        margin-bottom: 2px;
-    }
-
-    .league-name-row {
-        display: flex;
+    .liga {
+        display: inline-flex;
         align-items: center;
         gap: 8px;
+        font-size: var(--t-m);
+        justify-content: flex-end;
+        text-align: right;
     }
-
-    .league-value {
-        font-weight: 900;
-        font-size: 1.3rem;
-        color: #fff;
-        line-height: 1.2;
-    }
-
-    .trend {
-        font-size: 1rem;
-        padding: 2px 6px;
-        border-radius: 6px;
-        background: rgba(0, 0, 0, 0.2);
-    }
-
-    .trend.up {
-        color: #10b981;
-    }
-    .trend.down {
-        color: #ef4444;
-    }
-
-    .history-table-wrapper {
-        margin-top: 20px;
-        background: rgba(0, 0, 0, 0.15);
-        border-radius: 16px;
-        padding: 5px;
-    }
-
-    .history-table {
-        width: 100%;
-        border-collapse: separate;
-        border-spacing: 0;
-        font-size: 0.95rem;
-    }
-
-    .history-table th {
-        text-align: left;
-        padding: 12px 15px;
-        color: rgba(255, 255, 255, 0.3);
-        font-weight: 600;
-        text-transform: uppercase;
-        font-size: 0.75rem;
-        letter-spacing: 1px;
-    }
-
-    .history-table td {
-        padding: 12px 15px;
-        border-top: 1px solid rgba(255, 255, 255, 0.03);
-        color: rgba(255, 255, 255, 0.8);
-    }
-
-    .cwl-page.light .history-table td {
-        border-top-color: rgba(0, 0, 0, 0.05);
-        color: #1e293b;
-    }
-
-    .table-league-cell {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-weight: 500;
-    }
-
-    .table-badge {
+    .liga-icon {
         width: 24px;
         height: 24px;
         object-fit: contain;
     }
-
-    .cwl-page.light .history-table td {
-        border-top-color: rgba(0, 0, 0, 0.05);
+    .liga-icon.klein {
+        width: 20px;
+        height: 20px;
     }
-
-    .loading-container {
-        display: flex;
-        flex-direction: column;
+    .trend {
+        font-size: var(--t-s);
+    }
+    .trend.auf {
+        color: var(--eis);
+    }
+    .trend.ab {
+        color: #ffb4a8;
+    }
+    .verlauf {
+        table-layout: fixed;
+        margin: 8px 0 0 48px;
+        width: calc(100% - 48px);
+    }
+    .verlauf th:first-child {
+        width: 120px;
+    }
+    .verlauf th,
+    .verlauf td {
+        padding: 8px 16px 8px 0;
+    }
+    .verlauf tbody tr:last-child td {
+        border-bottom: 0;
+    }
+    .liga-zelle {
+        display: inline-flex;
         align-items: center;
-        justify-content: center;
-        padding: 100px 0;
+        gap: 8px;
     }
-
-    .spinner {
-        width: 40px;
-        height: 40px;
-        border: 4px solid rgba(88, 101, 242, 0.2);
-        border-top-color: #5865f2;
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-        margin-bottom: 20px;
+    .r {
+        text-align: right;
+        padding-right: 0 !important;
     }
-
-    @keyframes spin {
-        to {
-            transform: rotate(360deg);
+    @media (max-width: 640px) {
+        .cwl-zeile {
+            grid-template-columns: 32px minmax(0, 1fr);
         }
-    }
-
-    .error-card {
-        background: rgba(239, 68, 68, 0.1);
-        border: 1px solid #ef4444;
-        padding: 20px;
-        border-radius: 15px;
-        text-align: center;
-        max-width: 500px;
-        margin: 50px auto;
+        .liga {
+            grid-column: 2;
+            justify-content: flex-start;
+            text-align: left;
+        }
+        .verlauf {
+            margin-left: 0;
+            width: 100%;
+        }
     }
 </style>

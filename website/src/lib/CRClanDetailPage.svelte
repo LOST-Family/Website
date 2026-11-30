@@ -1,7 +1,6 @@
 <script lang="ts">
     import { onMount, createEventDispatcher } from 'svelte';
-    import { fade, slide, scale } from 'svelte/transition';
-    import { quintOut } from 'svelte/easing';
+    import { fade } from 'svelte/transition';
     import { user, userOverride, hasRequiredRole } from './auth';
     import PlayerDetailModal from './PlayerDetailModal.svelte';
     import {
@@ -100,6 +99,11 @@
     let selectedPlayer: Player | null = null;
     let playerDetailsLoading = false;
     let enrichedTags = new Set<string>();
+    let reiter: 'mitglieder' | 'status' | 'top' | 'regeln' | 'leitung' = 'mitglieder';
+
+    function zurueck() {
+        dispatch('navigate', backPath.startsWith('/') ? backPath.substring(1) : backPath);
+    }
 
     // Die Clanfuehrung gilt in Clash Royale ueber alle Clans hinweg (Issue #24).
     // Sie kommt aus den Discord-Rollen und nicht aus der Mitgliederliste
@@ -355,948 +359,250 @@
         changedMembers.length > 0;
 </script>
 
-<div
-    class="clan-detail-page cr-theme"
-    class:light={theme === 'light'}
-    in:fade={{ duration: 300 }}
->
+<div class="clan-detail-page" in:fade={{ duration: 200 }}>
     {#if loading}
-        <div class="loading-overlay">
-            <div class="spinner"></div>
-            <p>Clan-Daten werden geladen...</p>
-        </div>
+        <section class="seitenkopf">
+            <h1 class="d">Clan wird <span class="eis">geladen</span></h1>
+        </section>
+        <div class="state"><div class="spinner"></div></div>
     {:else if error}
-        <div class="error-container">
-            <div class="error-content">
-                <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                >
-                    <circle cx="12" cy="12" r="10" /><line
-                        x1="12"
-                        y1="8"
-                        x2="12"
-                        y2="12"
-                    /><line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
-                <h2>Hoppla!</h2>
-                <p>{error}</p>
-                <button class="retry-btn" on:click={fetchClanData}
-                    >Erneut versuchen</button
-                >
-            </div>
+        <section class="seitenkopf">
+            <h1 class="d">Clan nicht <span class="eis">verfügbar</span></h1>
+            <p class="neben">{error}</p>
+        </section>
+        <div class="abschnitt knoepfe">
+            <button class="knopf" on:click={fetchClanData}>Erneut versuchen</button>
+            <button class="knopf zweit" on:click={zurueck}>Zurück</button>
         </div>
     {:else if clan}
-        <div class="page-content">
-            <!-- Hero Header Section -->
-            <header class="clan-hero">
-                <button
-                    class="back-btn"
-                    on:click={() =>
-                        dispatch(
-                            'navigate',
-                            backPath.startsWith('/')
-                                ? backPath.substring(1)
-                                : backPath,
-                        )}
-                >
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="3"
-                    >
-                        <path d="M19 12H5M12 19l-7-7 7-7" />
-                    </svg>
-                    {#if backPath === '/my-clans'}
-                        Deine Clans
-                    {:else if backPath === '/admin/clans'}
-                        Clan Admin
-                    {:else}
-                        Alle Clans
-                    {/if}
+        <section class="seitenkopf kopf-clan">
+            <div class="titel">
+                {#if getClanBadgeUrl(clan)}
+                    <img class="wappen" src={getClanBadgeUrl(clan)} alt="" on:error={hideOnError} />
+                {/if}
+                <h1 class="d">{clan.name}<br /><span class="eis">Clan</span></h1>
+            </div>
+            <div class="neben">
+                <button class="textlink zurueck" on:click={zurueck}>
+                    ← {backPath === '/my-clans' ? 'Deine Clans' : backPath === '/admin/clans' ? 'Clan Admin' : 'Alle Clans'}
                 </button>
-                <div
-                    class="hero-bg"
-                    style={getClanBadgeUrl(clan)
-                        ? `background-image: url(${getClanBadgeUrl(clan)})`
-                        : ''}
-                ></div>
-                <div class="hero-overlay"></div>
-                <div class="hero-content">
-                    <div class="badge-container">
-                        {#if getClanBadgeUrl(clan)}
-                            <img
-                                src={getClanBadgeUrl(clan)}
-                                alt={clan.name}
-                                class="clan-badge"
-                            />
-                        {/if}
+                <span class="mono">{clan.tag}</span>
+                {#if clan.description}
+                    <p class="beschreibung">{clan.description}</p>
+                {/if}
+            </div>
+        </section>
+
+        <section class="kennzahlen">
+            <div><b>{clan.clanScore?.toLocaleString('de-DE') ?? '0'}</b><span>Clan-Punkte</span></div>
+            <div><b>{clan.members ?? '0'} / 50</b><span>Mitglieder</span></div>
+            <div><b class="text">{clan.type === 'inviteOnly' ? 'Auf Einladung' : clan.type === 'open' ? 'Offen' : 'Geschlossen'}</b><span>Beitritt</span></div>
+            <div><b>{(clan.requiredTrophies ?? 0).toLocaleString('de-DE')}</b><span>Benötigte Trophäen</span></div>
+            <div><b>{(clan.donationsPerWeek ?? 0).toLocaleString('de-DE')}</b><span>Spenden pro Woche</span></div>
+            <div><b>{(clan.clanWarTrophies ?? 0).toLocaleString('de-DE')}</b><span>Kriegstrophäen</span></div>
+        </section>
+        {#if clan.location?.name}
+            <p class="standort unter">Standort: {clan.location.name}</p>
+        {/if}
+
+        <div class="reiter viele" role="tablist">
+            <button role="tab" aria-selected={reiter === 'mitglieder'} class:aktiv={reiter === 'mitglieder'} on:click={() => (reiter = 'mitglieder')}>Mitglieder</button>
+            {#if hasDifferences}
+                <button role="tab" aria-selected={reiter === 'status'} class:aktiv={reiter === 'status'} on:click={() => (reiter = 'status')}>Abweichungen ({leftMembers.length + newMembers.length + changedMembers.length})</button>
+            {/if}
+            <button role="tab" aria-selected={reiter === 'top'} class:aktiv={reiter === 'top'} on:click={() => (reiter = 'top')}>Bestenliste</button>
+            {#if clan.kickpointReasons && clan.kickpointReasons.length > 0}
+                <button role="tab" aria-selected={reiter === 'regeln'} class:aktiv={reiter === 'regeln'} on:click={() => (reiter = 'regeln')}>Regelwerk</button>
+            {/if}
+            {#if crLeitung.length > 0}
+                <button role="tab" aria-selected={reiter === 'leitung'} class:aktiv={reiter === 'leitung'} on:click={() => (reiter = 'leitung')}>Clanführung</button>
+            {/if}
+        </div>
+
+        {#if reiter === 'status' && hasDifferences}
+            <section class="bereich">
+                <p class="unter erklaerung">Abweichungen zwischen Discord (Bot) und dem Spiel.</p>
+                {#if leftMembers.length > 0}
+                    <h2 class="titel-m">Mitglied bei uns, im Spiel nicht im Clan ({leftMembers.length})</h2>
+                    <div class="liste">
+                        {#each leftMembers as m (m.tag)}
+                            <button class="zeile cr-zeile kurz" class:limit={isAtKickpointLimit(m)} on:click={() => selectPlayer(m)}>
+                                <span class="wer">
+                                    <span class="name">{getPlayerName(m)}</span>
+                                    <span class="tag mono leise">{m.tag}{#if m.arena} <img class="arena" src={getArenaImageUrl(m.arena.id)} alt="" title="Arena {getArenaNum(m.arena.id)}" on:error={hideOnError} />{/if}</span>
+                                </span>
+                                <span class="rolle" class:falsch={crIsRoleWrong(m.role, m.upstream_role)}>
+                                    {getRoleDisplay(m.role, 'cr')}
+                                    {#if crIsRoleWrong(m.role, m.upstream_role)}
+                                        <span class="abw">Beim Bot: {getRoleDisplay(m.upstream_role, 'cr')}</span>
+                                    {/if}
+                                </span>
+                                {#if m.expLevel}{#if m.expLevel}<span class="mono leise lv">LV {m.expLevel}</span>{:else}<span></span>{/if}{/if}
+                            </button>
+                        {/each}
                     </div>
-                    <div class="clan-info-main">
-                        <div class="title-row">
-                            <h1>{clan.name}</h1>
-                            <span class="tag-pill">{clan.tag}</span>
+                {/if}
+                {#if newMembers.length > 0}
+                    <h2 class="titel-m">Im Spiel im Clan, bei uns kein Mitglied ({newMembers.length})</h2>
+                    <div class="liste">
+                        {#each newMembers as m (m.tag)}
+                            <button class="zeile cr-zeile kurz" class:limit={isAtKickpointLimit(m)} on:click={() => selectPlayer(m)}>
+                                <span class="wer">
+                                    <span class="name">{getPlayerName(m)}</span>
+                                    <span class="tag mono leise">{m.tag}{#if m.arena} <img class="arena" src={getArenaImageUrl(m.arena.id)} alt="" title="Arena {getArenaNum(m.arena.id)}" on:error={hideOnError} />{/if}</span>
+                                </span>
+                                <span class="rolle" class:falsch={crIsRoleWrong(m.role, m.upstream_role)}>
+                                    {getRoleDisplay(m.role, 'cr')}
+                                    {#if crIsRoleWrong(m.role, m.upstream_role)}
+                                        <span class="abw">Beim Bot: {getRoleDisplay(m.upstream_role, 'cr')}</span>
+                                    {/if}
+                                </span>
+                                {#if m.expLevel}<span class="mono leise lv">LV {m.expLevel}</span>{:else}<span></span>{/if}
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
+                {#if changedMembers.length > 0}
+                    <h2 class="titel-m">Im Clan, aber Rolle oder Daten weichen ab ({changedMembers.length})</h2>
+                    <div class="liste">
+                        {#each changedMembers as m (m.tag)}
+                            <button class="zeile cr-zeile kurz aendert" on:click={() => selectPlayer(m)}>
+                                <span class="wer">
+                                    <span class="name">{getPlayerName(m)}</span>
+                                    <span class="tag mono leise">{m.tag}{#if m.arena} <img class="arena" src={getArenaImageUrl(m.arena.id)} alt="" title="Arena {getArenaNum(m.arena.id)}" on:error={hideOnError} />{/if}</span>
+                                </span>
+                                <span class="aenderungen">
+                                    {#if m.name !== m.upstream_name && m.upstream_name}
+                                        <span class="aend"><span class="leise">Name</span> {m.name} <span class="alt">statt {m.upstream_name}</span></span>
+                                    {/if}
+                                    {#if crIsRoleWrong(m.role, m.upstream_role)}
+                                        <span class="aend"><span class="leise">Rolle</span> {getRoleDisplay(m.role, 'cr')} <span class="alt">beim Bot {getRoleDisplay(m.upstream_role, 'cr')}</span></span>
+                                    {/if}
+                                    {#if m.upstream_expLevel && String(m.expLevel) !== String(m.upstream_expLevel)}
+                                        <span class="aend"><span class="leise">Level</span> {m.expLevel} <span class="alt">beim Bot {m.upstream_expLevel}</span></span>
+                                    {/if}
+                                </span>
+                                {#if m.expLevel}<span class="mono leise lv">LV {m.expLevel}</span>{:else}<span></span>{/if}
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
+            </section>
+        {:else if reiter === 'top'}
+            <section class="bereich">
+                <div class="top-spalten">
+                    <div>
+                        <h2 class="titel-m">Meiste Trophäen</h2>
+                        <div class="liste">
+                            {#each sortedByTrophies as player, i}
+                                <button class="zeile kp-zeile" on:click={() => selectPlayer(player)}>
+                                    <span><span class="mono leise platz">{i + 1}.</span> {player.name}</span>
+                                    <span class="mono">{(player.trophies || 0).toLocaleString('de-DE')}</span>
+                                </button>
+                            {:else}
+                                <p class="hinweis">Keine Mitglieder.</p>
+                            {/each}
                         </div>
-                        <p class="clan-desc">
-                            {clan.description ||
-                                'Keine Beschreibung verfügbar.'}
-                        </p>
-                        <div class="quick-stats">
-                            <div class="q-stat">
-                                <span class="q-label">Clan Score</span>
-                                <span class="q-value"
-                                    >{clan.clanScore?.toLocaleString() ??
-                                        '0'}</span
-                                >
-                            </div>
-                            <div class="q-stat">
-                                <span class="q-label">Mitglieder</span>
-                                <span class="q-value"
-                                    >{clan.members ?? '0'}/50</span
-                                >
-                            </div>
-                            <div class="q-stat">
-                                <span class="q-label">Typ</span>
-                                <span class="q-value"
-                                    >{clan.type === 'inviteOnly'
-                                        ? 'Auf Einladung'
-                                        : clan.type === 'open'
-                                          ? 'Offen'
-                                          : 'Geschlossen'}</span
-                                >
-                            </div>
+                    </div>
+                    <div>
+                        <h2 class="titel-m">Meiste Spenden</h2>
+                        <div class="liste">
+                            {#each sortedByDonations as player, i}
+                                <button class="zeile kp-zeile" on:click={() => selectPlayer(player)}>
+                                    <span><span class="mono leise platz">{i + 1}.</span> {player.name}</span>
+                                    <span class="mono">{(player.donations || 0).toLocaleString('de-DE')}</span>
+                                </button>
+                            {:else}
+                                <p class="hinweis">Keine Mitglieder.</p>
+                            {/each}
                         </div>
                     </div>
                 </div>
-            </header>
-
-            <div class="layout-grid">
-                <!-- Sidebar -->
-                <aside class="sidebar">
-                    <div class="sidebar-sticky">
-                        <section class="info-card highlight-card">
-                            <h3>Top Mitglieder</h3>
-                            <div class="top-lists">
-                                <div class="top-list-section">
-                                    <div class="top-list-header">
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            fill="currentColor"
-                                            class="t-icon trophies"
-                                        >
-                                            <path
-                                                d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v3c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 10V7h2v3c0 1.1-.9 2-2 2zm14 0c-1.1 0-2-.9-2-2V7h2v3z"
-                                            />
-                                        </svg>
-                                        <span>Trophäen</span>
-                                    </div>
-                                    <div class="mini-rank-list">
-                                        {#each sortedByTrophies as player, i}
-                                            <div
-                                                class="rank-item"
-                                                on:click={() =>
-                                                    selectPlayer(player)}
-                                                on:keydown={(e) =>
-                                                    e.key === 'Enter' &&
-                                                    selectPlayer(player)}
-                                                role="button"
-                                                tabindex="0"
-                                            >
-                                                <span class="rank-num"
-                                                    >{i + 1}</span
-                                                >
-                                                <span class="rank-name"
-                                                    >{player.name}</span
-                                                >
-                                                <span class="rank-val"
-                                                    >{player.trophies}</span
-                                                >
-                                            </div>
-                                        {/each}
-                                    </div>
-                                </div>
-
-                                <div class="top-list-divider"></div>
-
-                                <div class="top-list-section">
-                                    <div class="top-list-header">
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            fill="currentColor"
-                                            class="t-icon donation"
-                                        >
-                                            <path
-                                                d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
-                                            />
-                                        </svg>
-                                        <span>Top Spender</span>
-                                    </div>
-                                    <div class="mini-rank-list">
-                                        {#each sortedByDonations as player, i}
-                                            <div
-                                                class="rank-item"
-                                                on:click={() =>
-                                                    selectPlayer(player)}
-                                                on:keydown={(e) =>
-                                                    e.key === 'Enter' &&
-                                                    selectPlayer(player)}
-                                                role="button"
-                                                tabindex="0"
-                                            >
-                                                <span class="rank-num"
-                                                    >{i + 1}</span
-                                                >
-                                                <span class="rank-name"
-                                                    >{player.name}</span
-                                                >
-                                                <span class="rank-val"
-                                                    >▲{player.donations}</span
-                                                >
-                                            </div>
-                                        {/each}
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
-                        <section class="info-card">
-                            <h3>Clan Informationen</h3>
-                            <div class="info-grid">
-                                <div class="info-item">
-                                    <span class="label">Standort</span>
-                                    <span class="value"
-                                        >{clan.location?.name ||
-                                            'Unbekannt'}</span
-                                    >
-                                </div>
-                                <div class="info-item">
-                                    <span class="label">Benötigte Trophäen</span
-                                    >
-                                    <span class="value"
-                                        >{clan.requiredTrophies ?? '0'}</span
-                                    >
-                                </div>
-                                <div class="info-item">
-                                    <span class="label">Spenden/Woche</span>
-                                    <span class="value"
-                                        >{clan.donationsPerWeek ?? '0'}</span
-                                    >
-                                </div>
-                                <div class="info-item">
-                                    <span class="label">Kriegs-Trophäen</span>
-                                    <span class="value"
-                                        >{clan.clanWarTrophies ?? '0'}</span
-                                    >
-                                </div>
-                            </div>
-                        </section>
-
-                        {#if clan.kickpointReasons && clan.kickpointReasons.length > 0}
-                            <section
-                                class="info-card reasons-card"
-                                in:slide={{ duration: 400, delay: 200 }}
-                            >
-                                <div class="card-header">
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-width="2"
-                                        class="h-icon"
-                                    >
-                                        <path
-                                            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                                        />
-                                    </svg>
-                                    <h3>Regelwerk / Kickpoints</h3>
-                                </div>
-                                <div class="reasons-list">
-                                    {#each [...clan.kickpointReasons].sort((a, b) => b.amount - a.amount) as reason}
-                                        <div class="reason-item">
-                                            <span class="reason-name"
-                                                >{reason.name}</span
-                                            >
-                                            <span class="reason-amount"
-                                                >+{reason.amount}</span
-                                            >
-                                        </div>
-                                    {/each}
-                                </div>
-                                {#if clan.maxKickpoints}
-                                    <div class="max-kp-info">
-                                        Maximale Kickpoints: <span class="val"
-                                            >{clan.maxKickpoints}</span
-                                        >
-                                    </div>
-                                {/if}
-                                {#if clan.kickpointsExpireAfterDays}
-                                    <div class="expiry-info">
-                                        Verfall nach {clan.kickpointsExpireAfterDays}
-                                        Tagen
-                                    </div>
-                                {/if}
-                            </section>
+            </section>
+        {:else if reiter === 'regeln' && clan.kickpointReasons && clan.kickpointReasons.length > 0}
+            <section class="bereich">
+                {#if clan.maxKickpoints || clan.kickpointsExpireAfterDays}
+                    <div class="kennzahlen eng">
+                        {#if clan.maxKickpoints}
+                            <div><b>{clan.maxKickpoints}</b><span>Grenze</span></div>
+                        {/if}
+                        {#if clan.kickpointsExpireAfterDays}
+                            <div><b>{clan.kickpointsExpireAfterDays} Tage</b><span>Verfall nach</span></div>
                         {/if}
                     </div>
-                </aside>
-
-                <!-- Members Section -->
-                <main class="members-main">
-                    {#if crLeitung.length > 0}
-                        <section class="leitung">
-                            <div class="title-group">
-                                <h2>Clanführung</h2>
-                                <p class="subtitle">
-                                    Gilt für alle CR-Clans gemeinsam — aus den
-                                    Discord-Rollen, nicht aus dieser
-                                    Mitgliederliste. Genannt ist je Person ihr
-                                    höchster Account.
-                                </p>
-                            </div>
-                            <ul class="leitung-liste">
-                                {#each crLeitung as l (l.userId)}
-                                    <li>
-                                        <span class="leitung-name"
-                                            >{l.highestAccountName ||
-                                                'Unbekannt'}</span
-                                        >
-                                        <span class="leitung-tag"
-                                            >{l.highestAccountTag}</span
-                                        >
-                                    </li>
-                                {/each}
-                            </ul>
-                        </section>
-                    {/if}
-                    <div class="section-header-row">
-                        <div class="title-group">
-                            <h2>Clan Mitglieder</h2>
-                            <p class="subtitle">
-                                {filteredMembers.length} von {clan.members ??
-                                    '0'} Mitgliedern angezeigt
-                            </p>
+                {/if}
+                <div class="liste">
+                    {#each [...clan.kickpointReasons].sort((a, b) => b.amount - a.amount) as reason}
+                        <div class="zeile kp-zeile">
+                            <span>{reason.name}</span>
+                            <span class="mono">+{reason.amount}</span>
                         </div>
-                        <div class="search-box">
-                            <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                            >
-                                <circle cx="11" cy="11" r="8" /><line
-                                    x1="21"
-                                    y1="21"
-                                    x2="16.65"
-                                    y2="16.65"
-                                />
-                            </svg>
-                            <input
-                                type="text"
-                                placeholder="Mitglieder suchen..."
-                                bind:value={searchQuery}
-                            />
+                    {/each}
+                </div>
+            </section>
+        {:else if reiter === 'leitung' && crLeitung.length > 0}
+            <section class="bereich">
+                <p class="unter erklaerung">
+                    Gilt für alle CR-Clans gemeinsam, aus den Discord-Rollen und nicht aus dieser Mitgliederliste. Genannt ist je Person ihr höchster Account.
+                </p>
+                <div class="liste">
+                    {#each crLeitung as l (l.userId)}
+                        <div class="zeile kp-zeile">
+                            <span>{l.highestAccountName || 'Unbekannt'}</span>
+                            <span class="mono leise">{l.highestAccountTag}</span>
                         </div>
-                    </div>
+                    {/each}
+                </div>
+            </section>
+        {:else}
+            <section class="bereich">
+                <div class="werkzeug">
+                    <h2 class="titel-m">{filteredMembers.length} von {clan.members ?? '0'} Mitgliedern</h2>
+                    <input class="suche" type="search" aria-label="Mitglieder suchen" placeholder="Name oder Tag suchen" bind:value={searchQuery} />
+                </div>
 
-                    <div class="members-grid">
-                        {#each filteredMembers as member (member.tag)}
-                            {@const total =
-                                (member.donations || 0) +
-                                (member.donationsReceived || 0)}
-                            {@const percent =
-                                total > 0
-                                    ? ((member.donations || 0) / total) * 100
-                                    : 50}
-                            <div
-                                class="member-card"
-                                class:maxKickpoints={isAtKickpointLimit(member)}
-                                class:is-linked={member.userId}
-                                class:has-diff={member.is_diff}
-                                on:click={() => selectPlayer(member)}
-                                on:keydown={(e) =>
-                                    e.key === 'Enter' && selectPlayer(member)}
-                                role="button"
-                                tabindex="0"
-                            >
-                                <div class="m-card-content">
-                                    <div class="card-glow"></div>
-                                    <div class="m-rank-indicator">
-                                        {members.indexOf(member) + 1}
-                                    </div>
-                                    <div class="m-avatar-container">
-                                        {#if member.arena}
-                                            <div class="arena-badge-box">
-                                                <img
-                                                    src={getArenaImageUrl(
-                                                        member.arena.id,
-                                                    )}
-                                                    alt=""
-                                                    class="arena-icon"
-                                                    on:error={hideOnError}
-                                                />
-                                                <span class="arena-label"
-                                                    >A{getArenaNum(
-                                                        member.arena.id,
-                                                    )}</span
-                                                >
-                                            </div>
-                                        {:else}
-                                            <div class="no-league"></div>
-                                        {/if}
-                                    </div>
-                                    <div class="m-main-info">
-                                        <h4 class="m-name">
-                                            {getPlayerName(member)}
-                                            {#if member.is_diff && member.upstream_name && member.upstream_name !== member.name}
-                                                <span
-                                                    class="old-name"
-                                                    title="Upstream Name: {member.upstream_name}"
-                                                >
-                                                    ({member.upstream_name})
-                                                </span>
-                                            {/if}
-                                        </h4>
-                                        <div class="m-sub-info">
-                                            <span
-                                                class="m-role-label"
-                                                class:role-error={crIsRoleWrong(
-                                                    member.role,
-                                                    member.upstream_role,
-                                                )}
-                                            >
-                                                {getRoleDisplay(member.role, 'cr')}
-                                                {#if crIsRoleWrong(member.role, member.upstream_role)}
-                                                    <span class="role-expected"
-                                                        >• Upstream: {getRoleDisplay(
-                                                            member.upstream_role,
-                                                            'cr',
-                                                        )}</span
-                                                    >
-                                                {/if}
-                                            </span>
-                                            <span class="dot">•</span>
-                                            <span class="m-tag-small"
-                                                >{member.tag}</span
-                                            >
-                                        </div>
-                                    </div>
-                                    <div class="m-points-info">
-                                        {#if hasKickpointAccess && getActiveKickpointCount(member) > 0}
-                                            <div
-                                                class="m-kp-badge"
-                                                title="Aktive Kickpoints"
-                                                in:scale
-                                            >
-                                                <svg
-                                                    viewBox="0 0 24 24"
-                                                    fill="currentColor"
-                                                    class="kp-icon"
-                                                >
-                                                    <path
-                                                        d="M12 2L1 21h22L12 2zm0 3.99L19.53 19H4.47L12 5.99zM11 16h2v2h-2zm0-6h2v4h-2z"
-                                                    />
-                                                </svg>
-                                                <span
-                                                    >{getActiveKickpointSum(
-                                                        member,
-                                                    )}</span
-                                                >
-                                                {#if clan?.maxKickpoints}
-                                                    <span class="max-sep"
-                                                        >/</span
-                                                    >
-                                                    <span class="max-val"
-                                                        >{clan.maxKickpoints}</span
-                                                    >
-                                                {/if}
-                                            </div>
-                                        {/if}
-                                        <div class="m-th-badge">
-                                            LVL {member.expLevel}
-                                        </div>
-                                        <div class="m-stat-group">
-                                            <div
-                                                class="m-trophies-badge m-trophies-small"
-                                                title="Trophäen"
-                                            >
-                                                <svg
-                                                    viewBox="0 0 24 24"
-                                                    fill="currentColor"
-                                                >
-                                                    <path
-                                                        d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v3c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 10V7h2v3c0 1.1-.9 2-2 2zm14 0c-1.1 0-2-.9-2-2V7h2v3z"
-                                                    />
-                                                </svg>
-                                                <span
-                                                    >{member.trophies ||
-                                                        0}</span
-                                                >
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="m-card-footer">
-                                    <div class="donation-bar-container">
-                                        <span class="don-label">Spenden</span>
-                                        <div class="donation-bar">
-                                            <div
-                                                class="don-fill given"
-                                                style="width: {percent}%"
-                                            ></div>
-                                        </div>
-                                        <div class="don-values">
-                                            <span class="given-val"
-                                                >▲ {member.donations || 0}</span
-                                            >
-                                            <span class="rec-val"
-                                                >▼ {member.donationsReceived ||
-                                                    0}</span
-                                            >
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        {/each}
-                    </div>
-
-                    {#if hasDifferences}
-                        <div class="diff-section" transition:slide>
-                            <div class="section-header-row">
-                                <div class="title-group">
-                                    <h3>Memberstatus</h3>
-                                </div>
-                            </div>
-
-                            <div class="diff-grid-layout">
-                                {#if leftMembers.length > 0}
-                                    <div class="diff-category">
-                                        <h4>
-                                            <span class="indicator-dot left"
-                                            ></span>
-                                            Mitglied, ingame nicht im Clan ({leftMembers.length})
-                                        </h4>
-                                        <div class="members-grid">
-                                            {#each leftMembers as m (m.tag)}
-                                                <div
-                                                    class="member-card only-upstream"
-                                                    class:maxKickpoints={isAtKickpointLimit(
-                                                        m,
-                                                    )}
-                                                    on:click={() =>
-                                                        selectPlayer(m)}
-                                                    on:keydown={(e) =>
-                                                        e.key === 'Enter' &&
-                                                        selectPlayer(m)}
-                                                    role="button"
-                                                    tabindex="0"
-                                                >
-                                                    <div class="m-card-header">
-                                                        <div
-                                                            class="card-glow"
-                                                        ></div>
-                                                        <div
-                                                            class="m-avatar-container"
-                                                        >
-                                                            {#if m.arena}
-                                                                <div
-                                                                    class="arena-badge-box"
-                                                                >
-                                                                    <img
-                                                                        src={getArenaImageUrl(
-                                                                            m
-                                                                                .arena
-                                                                                .id,
-                                                                        )}
-                                                                        alt=""
-                                                                        class="arena-icon"
-                                                                        on:error={hideOnError}
-                                                                    />
-                                                                    <span
-                                                                        class="arena-label"
-                                                                        >A{getArenaNum(
-                                                                            m
-                                                                                .arena
-                                                                                .id,
-                                                                        )}</span
-                                                                    >
-                                                                </div>
-                                                            {:else}
-                                                                <div
-                                                                    class="no-league"
-                                                                ></div>
-                                                            {/if}
-                                                        </div>
-                                                        <div
-                                                            class="m-main-info"
-                                                        >
-                                                            <h4 class="m-name">
-                                                                {getPlayerName(
-                                                                    m,
-                                                                )}
-                                                            </h4>
-                                                            <div
-                                                                class="m-sub-info"
-                                                            >
-                                                                <span
-                                                                    class="m-role-label"
-                                                                    class:role-error={crIsRoleWrong(
-                                                                        m.role,
-                                                                        m.upstream_role,
-                                                                    )}
-                                                                >
-                                                                    {getRoleDisplay(
-                                                                        m.role,
-                                                                        'cr',
-                                                                    )}
-                                                                    {#if crIsRoleWrong(m.role, m.upstream_role)}
-                                                                        <span
-                                                                            class="role-expected"
-                                                                            >•
-                                                                            Upstream:
-                                                                            {getRoleDisplay(
-                                                                                m.upstream_role,
-                                                                                'cr',
-                                                                            )}</span
-                                                                        >
-                                                                    {/if}
-                                                                </span>
-                                                                <span
-                                                                    class="dot"
-                                                                    >•</span
-                                                                >
-                                                                <span
-                                                                    class="m-tag-small"
-                                                                    title={m.tag}
-                                                                >
-                                                                    {m.tag}
-                                                                </span>
-                                                            </div>
-                                                        </div>
-                                                        <div
-                                                            class="m-points-info"
-                                                        >
-                                                            <div
-                                                                class="m-th-badge"
-                                                            >
-                                                                LV {m.expLevel ||
-                                                                    '?'}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            {/each}
-                                        </div>
-                                    </div>
+                <div class="liste mitglieder">
+                    {#each filteredMembers as member (member.tag)}
+                        <button
+                            class="zeile cr-zeile"
+                            class:limit={isAtKickpointLimit(member)}
+                            class:kp={hasKickpointAccess}
+                            on:click={() => selectPlayer(member)}
+                        >
+                            <span class="rang mono leise">{members.indexOf(member) + 1}</span>
+                            <span class="wer">
+                                <span class="name">
+                                    {getPlayerName(member)}
+                                    {#if member.userId}
+                                        <span class="verknuepft-punkt" title="Mit Discord verknüpft" aria-label="Mit Discord verknüpft"></span>
+                                    {/if}
+                                    {#if member.is_diff && member.upstream_name && member.upstream_name !== member.name}
+                                        <span class="alt" title="Name beim Bot">({member.upstream_name})</span>
+                                    {/if}
+                                </span>
+                                <span class="tag mono leise">{member.tag}{#if member.arena} <img class="arena" src={getArenaImageUrl(member.arena.id)} alt="" title="Arena {getArenaNum(member.arena.id)}" on:error={hideOnError} />{/if}</span>
+                            </span>
+                            <span class="rolle" class:falsch={crIsRoleWrong(member.role, member.upstream_role)}>
+                                {getRoleDisplay(member.role, 'cr')}
+                                {#if crIsRoleWrong(member.role, member.upstream_role)}
+                                    <span class="abw">Beim Bot: {getRoleDisplay(member.upstream_role, 'cr')}</span>
                                 {/if}
-
-                                {#if newMembers.length > 0}
-                                    <div class="diff-category">
-                                        <h4>
-                                            <span class="indicator-dot new"
-                                            ></span>
-                                            Kein Mitglied, ingame im Clan ({newMembers.length})
-                                        </h4>
-                                        <div class="members-grid">
-                                            {#each newMembers as m (m.tag)}
-                                                <div
-                                                    class="member-card only-supercell"
-                                                    class:maxKickpoints={isAtKickpointLimit(
-                                                        m,
-                                                    )}
-                                                    on:click={() =>
-                                                        selectPlayer(m)}
-                                                    on:keydown={(e) =>
-                                                        e.key === 'Enter' &&
-                                                        selectPlayer(m)}
-                                                    role="button"
-                                                    tabindex="0"
-                                                >
-                                                    <div class="m-card-header">
-                                                        <div
-                                                            class="card-glow"
-                                                        ></div>
-                                                        <div
-                                                            class="m-avatar-container"
-                                                        >
-                                                            {#if m.arena}
-                                                                <div
-                                                                    class="arena-badge-box"
-                                                                >
-                                                                    <img
-                                                                        src={getArenaImageUrl(
-                                                                            m
-                                                                                .arena
-                                                                                .id,
-                                                                        )}
-                                                                        alt=""
-                                                                        class="arena-icon"
-                                                                        on:error={hideOnError}
-                                                                    />
-                                                                    <span
-                                                                        class="arena-label"
-                                                                        >A{getArenaNum(
-                                                                            m
-                                                                                .arena
-                                                                                .id,
-                                                                        )}</span
-                                                                    >
-                                                                </div>
-                                                            {:else}
-                                                                class:maxKickpoints={isAtKickpointLimit(
-                                                                    m,
-                                                                )}
-                                                                <div
-                                                                    class="no-league"
-                                                                ></div>
-                                                            {/if}
-                                                        </div>
-                                                        <div
-                                                            class="m-main-info"
-                                                        >
-                                                            <h4 class="m-name">
-                                                                {getPlayerName(
-                                                                    m,
-                                                                )}
-                                                            </h4>
-                                                            <div
-                                                                class="m-sub-info"
-                                                            >
-                                                                <span
-                                                                    class="m-role-label"
-                                                                    class:role-error={crIsRoleWrong(
-                                                                        m.role,
-                                                                        m.upstream_role,
-                                                                    )}
-                                                                >
-                                                                    {getRoleDisplay(
-                                                                        m.role,
-                                                                        'cr',
-                                                                    )}
-                                                                    {#if crIsRoleWrong(m.role, m.upstream_role)}
-                                                                        <span
-                                                                            class="role-expected"
-                                                                            >•
-                                                                            Upstream:
-                                                                            {getRoleDisplay(
-                                                                                m.upstream_role,
-                                                                                'cr',
-                                                                            )}</span
-                                                                        >
-                                                                    {/if}
-                                                                </span>
-                                                                <span
-                                                                    class="dot"
-                                                                    >•</span
-                                                                >
-                                                                <span
-                                                                    class="m-tag-small"
-                                                                    title={m.tag}
-                                                                >
-                                                                    {m.tag}
-                                                                </span>
-                                                            </div>
-                                                        </div>
-                                                        <div
-                                                            class="m-points-info"
-                                                        >
-                                                            <div
-                                                                class="m-th-badge"
-                                                            >
-                                                                LV {m.expLevel}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            {/each}
-                                        </div>
-                                    </div>
-                                {/if}
-                            </div>
-
-                            {#if changedMembers.length > 0}
-                                <div
-                                    class="diff-category"
-                                    style="margin-top: 3rem;"
-                                >
-                                    <h4>
-                                        <span class="indicator-dot changed"
-                                        ></span>
-                                        Im Clan, falsche Rolle / Daten ({changedMembers.length})
-                                    </h4>
-                                    <div class="members-grid">
-                                        {#each changedMembers as m (m.tag)}
-                                            <div
-                                                class="member-card has-diff"
-                                                on:click={() => selectPlayer(m)}
-                                                on:keydown={(e) =>
-                                                    e.key === 'Enter' &&
-                                                    selectPlayer(m)}
-                                                role="button"
-                                                tabindex="0"
-                                            >
-                                                <div class="m-card-header">
-                                                    <div
-                                                        class="card-glow"
-                                                    ></div>
-                                                    <div
-                                                        class="m-avatar-container"
-                                                    >
-                                                        {#if m.arena}
-                                                            <div
-                                                                class="arena-badge-box"
-                                                            >
-                                                                <img
-                                                                    src={getArenaImageUrl(
-                                                                        m.arena
-                                                                            .id,
-                                                                    )}
-                                                                    alt=""
-                                                                    class="arena-icon"
-                                                                    on:error={hideOnError}
-                                                                />
-                                                                <span
-                                                                    class="arena-label"
-                                                                    >A{getArenaNum(
-                                                                        m.arena
-                                                                            .id,
-                                                                    )}</span
-                                                                >
-                                                            </div>
-                                                        {:else}
-                                                            <div
-                                                                class="no-league"
-                                                            ></div>
-                                                        {/if}
-                                                    </div>
-                                                    <div class="m-main-info">
-                                                        <h4 class="m-name">
-                                                            {getPlayerName(m)}
-                                                            {#if m.name !== m.upstream_name && m.upstream_name}
-                                                                <span
-                                                                    class="old-name"
-                                                                    >({m.upstream_name})</span
-                                                                >
-                                                            {/if}
-                                                        </h4>
-                                                        <div class="m-sub-info">
-                                                            <span
-                                                                class="m-role-label"
-                                                                class:role-error={crIsRoleWrong(
-                                                                    m.role,
-                                                                    m.upstream_role,
-                                                                )}
-                                                            >
-                                                                {getRoleDisplay(
-                                                                    m.role,
-                                                                    'cr',
-                                                                )}
-                                                                {#if crIsRoleWrong(m.role, m.upstream_role)}
-                                                                    <span
-                                                                        class="role-expected"
-                                                                        >•
-                                                                        Upstream:
-                                                                        {getRoleDisplay(
-                                                                            m.upstream_role,
-                                                                            'cr',
-                                                                        )}</span
-                                                                    >
-                                                                {/if}
-                                                            </span>
-                                                            <span class="dot"
-                                                                >•</span
-                                                            >
-                                                            <span
-                                                                class="m-tag-small"
-                                                                title={m.tag}
-                                                            >
-                                                                {m.tag}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                    <div class="m-points-info">
-                                                        <div class="m-th-badge">
-                                                            LV {m.expLevel}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <div class="m-card-footer">
-                                                    <div class="m-card-changes">
-                                                        {#if m.name !== m.upstream_name && m.upstream_name}
-                                                            <div
-                                                                class="change-item"
-                                                            >
-                                                                <span
-                                                                    class="change-label"
-                                                                    >Name</span
-                                                                >
-                                                                <span
-                                                                    class="change-val-new"
-                                                                    >{m.name}</span
-                                                                >
-                                                                <span
-                                                                    class="change-val-old"
-                                                                    >{m.upstream_name}</span
-                                                                >
-                                                            </div>
-                                                        {/if}
-                                                        {#if crIsRoleWrong(m.role, m.upstream_role)}
-                                                            <div
-                                                                class="change-item"
-                                                            >
-                                                                <span
-                                                                    class="change-label"
-                                                                    >Rolle</span
-                                                                >
-                                                                <span
-                                                                    class="change-val-new"
-                                                                    >{getRoleDisplay(
-                                                                        m.role,
-                                                                        'cr',
-                                                                    )}</span
-                                                                >
-                                                                <span
-                                                                    class="change-val-old"
-                                                                    >{getRoleDisplay(
-                                                                        m.upstream_role,
-                                                                        'cr',
-                                                                    )}</span
-                                                                >
-                                                            </div>
-                                                        {/if}
-                                                        {#if m.upstream_expLevel && String(m.expLevel) !== String(m.upstream_expLevel)}
-                                                            <div
-                                                                class="change-item"
-                                                            >
-                                                                <span
-                                                                    class="change-label"
-                                                                    >Level</span
-                                                                >
-                                                                <span
-                                                                    class="change-val-new"
-                                                                    >{m.expLevel}</span
-                                                                >
-                                                                <span
-                                                                    class="change-val-old"
-                                                                    >{m.upstream_expLevel}</span
-                                                                >
-                                                            </div>
-                                                        {/if}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        {/each}
-                                    </div>
-                                </div>
+                            </span>
+                            {#if hasKickpointAccess}
+                                <span class="mono leise kpzahl" class:rot={isAtKickpointLimit(member)} title="Aktive Kickpoints">
+                                    {#if getActiveKickpointCount(member) > 0}{getActiveKickpointSum(member)}{#if clan?.maxKickpoints} / {clan.maxKickpoints}{/if} KP{/if}
+                                </span>
                             {/if}
-                        </div>
-                    {/if}
-                </main>
-            </div>
-        </div>
+                            {#if member.expLevel}<span class="mono leise lv">LV {member.expLevel}</span>{:else}<span></span>{/if}
+                            <span class="mono troph">{(member.trophies || 0).toLocaleString('de-DE')}</span>
+                            <span class="mono leise spenden" title="Gespendet / erhalten">▲ {member.donations || 0} ▼ {member.donationsReceived || 0}</span>
+                        </button>
+                    {:else}
+                        <p class="hinweis">Keine Mitglieder gefunden.</p>
+                    {/each}
+                </div>
+            </section>
+        {/if}
     {/if}
 
     <PlayerDetailModal
@@ -1315,1210 +621,337 @@
         <div class="modal-backdrop" transition:fade={{ duration: 200 }}>
             <div class="modal-loading-minimal">
                 <div class="spinner"></div>
-                <p>Spielerdetails laden...</p>
+                <p>Spielerdetails laden …</p>
             </div>
         </div>
     {/if}
 </div>
 
 <style>
-    .modal-loading-minimal {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(0, 0, 0, 0.6);
-        backdrop-filter: blur(8px);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        z-index: 2100;
-        color: white;
-        gap: 1.5rem;
-    }
-
     .clan-detail-page {
-        min-height: 100vh;
-        padding-bottom: 4rem;
+        color: var(--text);
     }
-
-    .cr-theme .clan-hero::before {
-        background: linear-gradient(
-            135deg,
-            rgba(88, 101, 242, 0.2),
-            rgba(114, 137, 218, 0.1)
-        );
-    }
-
-    .cr-theme .hero-overlay {
-        background: linear-gradient(
-            to bottom,
-            rgba(10, 10, 15, 0.6) 0%,
-            rgba(10, 10, 15, 0.95) 100%
-        );
-    }
-
-    .loading-overlay {
+    .state {
         display: flex;
-        flex-direction: column;
-        align-items: center;
         justify-content: center;
-        min-height: 60vh;
-        color: #b9bbbe;
+        padding: 64px var(--rand);
     }
-
     .spinner {
-        width: 48px;
-        height: 48px;
-        border: 4px solid rgba(88, 101, 242, 0.2);
-        border-top-color: #5865f2;
+        width: 32px;
+        height: 32px;
+        border: 3px solid var(--linie);
+        border-top-color: var(--akzent);
         border-radius: 50%;
-        animation: spin 1s linear infinite;
-        margin-bottom: 1rem;
+        animation: spin 0.9s linear infinite;
     }
-
     @keyframes spin {
         to {
             transform: rotate(360deg);
         }
     }
-
-    .error-container {
+    .abschnitt {
         display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 60vh;
-    }
-
-    .error-content {
-        text-align: center;
-        padding: 3rem;
-        background: rgba(30, 41, 59, 0.5);
-        border-radius: 24px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-
-    .error-content svg {
-        width: 64px;
-        height: 64px;
-        color: #ed4245;
-        margin-bottom: 1rem;
-    }
-
-    .error-content h2 {
-        color: #fff;
-        margin-bottom: 0.5rem;
-    }
-
-    .error-content p {
-        color: #b9bbbe;
-        margin-bottom: 1.5rem;
-    }
-
-    .retry-btn {
-        padding: 0.75rem 2rem;
-        background: #5865f2;
-        color: white;
-        border: none;
-        border-radius: 12px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.2s;
-    }
-
-    .retry-btn:hover {
-        background: #4752c4;
-        transform: translateY(-2px);
-    }
-
-    /* Hero */
-    .clan-hero {
-        position: relative;
-        padding: 8rem 2rem 4rem;
-        overflow: hidden;
-    }
-
-    .hero-bg {
-        position: absolute;
-        inset: 0;
-        background-size: cover;
-        background-position: center;
-        filter: blur(60px);
-        opacity: 0.3;
-        transform: scale(1.2);
-    }
-
-    .hero-overlay {
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(
-            to bottom,
-            rgba(10, 10, 15, 0.6) 0%,
-            rgba(10, 10, 15, 0.95) 100%
-        );
-    }
-
-    .hero-content {
-        position: relative;
-        display: flex;
-        align-items: center;
-        gap: 2.5rem;
-        max-width: 1200px;
-        margin: 0 auto;
-    }
-
-    .back-btn {
-        position: absolute;
-        top: 6rem;
-        left: 2rem;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.75rem 1.25rem;
-        background: rgba(255, 255, 255, 0.1);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: 12px;
-        color: #fff;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.2s;
-        z-index: 10;
-    }
-
-    .back-btn:hover {
-        background: rgba(255, 255, 255, 0.2);
-        transform: translateX(-4px);
-    }
-
-    .back-btn svg {
-        width: 20px;
-        height: 20px;
-    }
-
-    .badge-container {
-        position: relative;
-    }
-
-    .clan-badge {
-        width: 140px;
-        height: 140px;
-        border-radius: 24px;
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-        object-fit: contain;
-    }
-
-    .clan-info-main {
-        flex: 1;
-    }
-
-    .title-row {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
+        gap: 12px;
         flex-wrap: wrap;
-        margin-bottom: 0.75rem;
     }
-
-    .title-row h1 {
-        font-size: 2.5rem;
-        font-weight: 800;
-        color: #fff;
-        margin: 0;
-    }
-
-    .tag-pill {
-        padding: 0.4rem 1rem;
-        background: rgba(88, 101, 242, 0.2);
-        border: 1px solid rgba(88, 101, 242, 0.3);
-        border-radius: 20px;
-        color: #8b9eff;
-        font-size: 0.875rem;
-        font-weight: 600;
-    }
-
-    .clan-desc {
-        color: rgba(255, 255, 255, 0.7);
-        font-size: 1.1rem;
-        line-height: 1.6;
-        margin-bottom: 1.5rem;
-        max-width: 600px;
-    }
-
-    .quick-stats {
-        display: flex;
-        gap: 2rem;
-    }
-
-    .q-stat {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-    }
-
-    .q-label {
-        font-size: 0.75rem;
-        color: rgba(255, 255, 255, 0.5);
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-
-    .q-value {
-        font-size: 1.25rem;
-        font-weight: 700;
-        color: #fff;
-    }
-
-    /* Layout */
-    .layout-grid {
-        display: grid;
-        grid-template-columns: 320px 1fr;
-        gap: 2rem;
-        max-width: 1400px;
-        margin: 0 auto;
-        padding: 0 2rem;
-    }
-
-    @media (max-width: 1024px) {
-        .layout-grid {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    /* Sidebar */
-    .sidebar-sticky {
-        position: sticky;
-        top: 100px;
-        max-height: calc(100vh - 120px);
-        overflow-y: auto;
-        overflow-x: hidden;
-        display: flex;
-        flex-direction: column;
-        gap: 1.5rem;
-        padding: 1rem 0.9rem 1rem 0.15rem;
-        scrollbar-gutter: stable;
-        scrollbar-width: thin;
-        scrollbar-color: rgba(59, 130, 246, 0.22) transparent;
-        -webkit-mask-image: linear-gradient(
-            to bottom,
-            transparent 0,
-            #000 1.25rem,
-            #000 calc(100% - 1.25rem),
-            transparent 100%
-        );
-        mask-image: linear-gradient(
-            to bottom,
-            transparent 0,
-            #000 1.25rem,
-            #000 calc(100% - 1.25rem),
-            transparent 100%
-        );
-        -webkit-mask-repeat: no-repeat;
-        mask-repeat: no-repeat;
-    }
-
-    .sidebar-sticky::-webkit-scrollbar {
-        width: 8px;
-    }
-
-    .sidebar-sticky::-webkit-scrollbar-track {
-        background: transparent;
-    }
-
-    .sidebar-sticky::-webkit-scrollbar-thumb {
-        background-color: rgba(59, 130, 246, 0.18);
-        border-radius: 10px;
-        border: 2px solid transparent;
-        background-clip: content-box;
-    }
-
-    .sidebar-sticky::-webkit-scrollbar-thumb:hover {
-        background-color: rgba(59, 130, 246, 0.3);
-    }
-
-    .info-card {
-        background: rgba(30, 41, 59, 0.5);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 20px;
-        padding: 1.5rem;
-    }
-
-    .info-card h3 {
-        font-size: 1rem;
-        font-weight: 700;
-        color: #fff;
-        margin-bottom: 1rem;
-    }
-
-    .reasons-card {
-        border-color: rgba(237, 66, 69, 0.3);
-    }
-
-    .reasons-card .card-header {
+    .kopf-clan .titel {
+        grid-column: 1 / 9;
         display: flex;
         align-items: center;
-        gap: 0.75rem;
-        margin-bottom: 1.25rem;
+        gap: 24px;
     }
-
-    .reasons-card h3 {
-        margin: 0;
+    .kopf-clan .titel h1 {
+        grid-column: auto;
+        overflow-wrap: anywhere;
     }
-
-    .h-icon {
-        width: 20px;
-        height: 20px;
-        color: #ed4245;
+    .wappen {
+        width: 72px;
+        height: 72px;
+        object-fit: contain;
+        flex: none;
     }
-
-    .reasons-list {
+    .kopf-clan .neben {
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
-        margin-bottom: 1rem;
+        gap: 8px;
     }
-
-    .reason-item {
+    .beschreibung {
+        margin: 0;
+        font-size: var(--t-s);
+        white-space: pre-wrap;
+        max-width: 48ch;
+    }
+    .kennzahlen {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 24px;
+        padding: 32px var(--rand);
+        border-bottom: 1px solid var(--linie);
+    }
+    .kennzahlen.eng {
+        grid-template-columns: repeat(2, minmax(0, 220px));
+        padding: 0 0 24px;
+        border: 0;
+    }
+    .kennzahlen b {
+        display: block;
+        font-family: Mono, monospace;
+        font-weight: 400;
+        font-size: var(--t-zahl);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+    }
+    .kennzahlen b.text {
+        font-family: inherit;
+        font-weight: 600;
+    }
+    .kennzahlen span {
+        font-size: var(--t-s);
+        color: var(--leise);
+    }
+    .bereich {
+        padding: 32px var(--rand) 64px;
+    }
+    .werkzeug {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 0.5rem 0.75rem;
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.06);
-        border-radius: 12px;
-        font-size: 0.85rem;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
     }
-
-    .reason-name {
-        color: rgba(255, 255, 255, 0.85);
-    }
-
-    .reason-amount {
-        color: #ed4245;
-        font-weight: 800;
-        font-size: 0.75rem;
-        background: rgba(237, 66, 69, 0.12);
-        padding: 0.2rem 0.55rem;
-        border-radius: 8px;
-        min-width: 2rem;
-        text-align: center;
-        flex-shrink: 0;
-    }
-
-    .max-kp-info,
-    .expiry-info {
-        font-size: 0.8rem;
-        padding: 0.5rem 0.75rem;
-        border-radius: 8px;
-        margin-top: 0.5rem;
-    }
-
-    .max-kp-info {
-        background: rgba(237, 66, 69, 0.15);
-        color: #ff787b;
-        border: 1px solid rgba(237, 66, 69, 0.2);
-    }
-
-    .max-kp-info .val {
-        font-weight: 800;
-    }
-
-    .expiry-info {
-        color: rgba(255, 255, 255, 0.4);
-        font-style: italic;
-    }
-
-    .highlight-card {
-        background: linear-gradient(
-            135deg,
-            rgba(88, 101, 242, 0.15),
-            rgba(30, 41, 59, 0.5)
-        );
-        border-color: rgba(88, 101, 242, 0.3);
-    }
-
-    .top-lists {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-    }
-
-    .top-list-header {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-size: 0.8rem;
-        color: rgba(255, 255, 255, 0.6);
-        margin-bottom: 0.5rem;
-    }
-
-    .t-icon {
-        width: 16px;
-        height: 16px;
-    }
-
-    .t-icon.trophies {
-        color: #fbbf24;
-    }
-    .t-icon.donation {
-        color: #f87171;
-    }
-
-    .mini-rank-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-    }
-
-    .rank-item {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.5rem 0.75rem;
-        background: rgba(255, 255, 255, 0.05);
-        border-radius: 8px;
-        cursor: pointer;
-        transition: all 0.2s;
-    }
-
-    .rank-item:hover {
-        background: rgba(255, 255, 255, 0.1);
-    }
-
-    .rank-num {
-        font-size: 0.75rem;
-        font-weight: 700;
-        color: rgba(255, 255, 255, 0.4);
-        width: 1.5rem;
-    }
-
-    .rank-name {
-        flex: 1;
-        font-size: 0.875rem;
-        color: #fff;
-        font-weight: 500;
-    }
-
-    .rank-val {
-        font-size: 0.8rem;
-        color: #fbbf24;
+    .titel-m {
+        margin: 0;
+        font-size: var(--t-xl);
         font-weight: 600;
+        letter-spacing: -0.02em;
     }
-
-    .top-list-divider {
-        height: 1px;
-        background: rgba(255, 255, 255, 0.1);
+    .suche {
+        background: none;
+        border: 0;
+        border-bottom: 1px solid var(--rahmen);
+        color: var(--text);
+        font: inherit;
+        min-height: 44px;
+        min-width: 240px;
+        padding: 4px 0;
     }
-
-    .info-grid {
+    .suche:focus-visible {
+        outline: none;
+        border-color: var(--akzent);
+    }
+    .kp-zeile {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .platz {
+        display: inline-block;
+        min-width: 2.5ch;
+    }
+    .standort {
+        margin: 0;
+        padding: 12px var(--rand) 16px;
+    }
+    .zurueck {
+        align-self: flex-start;
+        color: var(--leise);
+        padding: 0;
+    }
+    .erklaerung {
+        margin: 0 0 24px;
+        max-width: 64ch;
+    }
+    .bereich .titel-m {
+        margin: 32px 0 12px;
+    }
+    .bereich .titel-m:first-child,
+    .werkzeug .titel-m {
+        margin-top: 0;
+    }
+    .top-spalten {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 1rem;
+        gap: 48px;
     }
-
-    .info-item {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
+    .zeile.kp-zeile {
+        width: 100%;
+        text-align: left;
+        color: inherit;
     }
-
-    .info-item .label {
-        font-size: 0.7rem;
-        color: rgba(255, 255, 255, 0.5);
-        text-transform: uppercase;
+    button.kp-zeile {
+        cursor: pointer;
     }
-
-    .info-item .value {
-        font-size: 0.9rem;
-        color: #fff;
-        font-weight: 600;
+    .cr-zeile {
+        width: 100%;
+        text-align: left;
+        color: inherit;
+        cursor: pointer;
+        grid-template-columns: 28px minmax(0, 1fr) 180px 72px 56px 80px 128px;
+        gap: 12px;
     }
-
-    /* Members Section */
-    .members-main {
-        min-height: 100vh;
+    .cr-zeile:not(.kp) {
+        grid-template-columns: 28px minmax(0, 1fr) 180px 56px 80px 128px;
     }
-
-    .leitung {
-        margin-bottom: 1.5rem;
-        padding: 1rem 1.25rem;
-        border-radius: 12px;
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.08);
+    .cr-zeile.kurz {
+        grid-template-columns: minmax(0, 1fr) 220px 56px;
     }
-
-    .leitung-liste {
-        list-style: none;
-        margin: 0.75rem 0 0;
-        padding: 0;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
+    .cr-zeile.aendert {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 56px;
     }
-
-    .leitung-liste li {
-        display: flex;
-        align-items: baseline;
-        gap: 0.4rem;
-        padding: 0.3rem 0.6rem;
-        border-radius: 8px;
-        background: rgba(255, 255, 255, 0.05);
-    }
-
-    .leitung-name {
-        font-weight: 600;
-    }
-
-    .leitung-tag {
-        font-size: 0.8em;
-        opacity: 0.65;
-    }
-
-    .section-header-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 2rem;
-        flex-wrap: wrap;
-        gap: 1rem;
-    }
-
-    .title-group h2 {
-        font-size: 1.5rem;
-        font-weight: 800;
-        color: #fff;
-        margin: 0;
-    }
-
-    .subtitle {
-        color: rgba(255, 255, 255, 0.5);
-        font-size: 0.875rem;
-        margin-top: 0.25rem;
-    }
-
-    .search-box {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.75rem 1.25rem;
-        background: rgba(30, 41, 59, 0.5);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 12px;
-    }
-
-    .search-box svg {
+    .arena {
         width: 20px;
         height: 20px;
-        color: rgba(255, 255, 255, 0.4);
-    }
-
-    .search-box input {
-        background: none;
-        border: none;
-        color: #fff;
-        font-size: 0.9rem;
-        outline: none;
-        width: 200px;
-    }
-
-    .search-box input::placeholder {
-        color: rgba(255, 255, 255, 0.4);
-    }
-
-    /* Member Cards */
-    .members-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-        gap: 1.25rem;
-    }
-
-    .member-card {
-        background: rgba(30, 41, 59, 0.4);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 16px;
-        overflow: hidden;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        position: relative;
-    }
-
-    .member-card:hover {
-        transform: translateY(-4px);
-        border-color: rgba(88, 101, 242, 0.4);
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-    }
-
-    .member-card.maxKickpoints {
-        border-color: rgba(237, 66, 69, 0.9);
-        box-shadow:
-            0 0 0 1px rgba(237, 66, 69, 0.4),
-            0 18px 36px rgba(237, 66, 69, 0.18);
-    }
-
-    .member-card.maxKickpoints:hover {
-        border-color: rgba(237, 66, 69, 1);
-        box-shadow:
-            0 0 0 1px rgba(237, 66, 69, 0.5),
-            0 22px 42px rgba(237, 66, 69, 0.24);
-    }
-
-    .member-card.is-linked {
-        border-color: rgba(88, 101, 242, 0.3);
-    }
-
-    .m-card-content {
-        padding: 1.25rem;
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        position: relative;
-    }
-
-    .card-glow {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 2px;
-        background: linear-gradient(90deg, #5865f2, #7289da);
-        opacity: 0;
-        transition: opacity 0.3s;
-    }
-
-    .member-card:hover .card-glow {
-        opacity: 1;
-    }
-
-    .m-rank-indicator {
-        position: absolute;
-        top: 0.5rem;
-        right: 0.75rem;
-        font-size: 0.7rem;
-        font-weight: 700;
-        color: rgba(255, 255, 255, 0.3);
-    }
-
-    .m-avatar-container {
-        flex-shrink: 0;
-    }
-
-    .arena-badge {
-        padding: 0.5rem 0.75rem;
-        background: linear-gradient(135deg, #5865f2, #7289da);
-        border-radius: 10px;
-        font-size: 0.7rem;
-        font-weight: 700;
-        color: #fff;
-    }
-
-    .arena-badge-box {
-        width: 48px;
-        height: 48px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        position: relative;
-        background: rgba(88, 101, 242, 0.1);
-        border-radius: 10px;
-        border: 1px solid rgba(88, 101, 242, 0.2);
-        overflow: hidden;
-    }
-
-    .arena-icon {
-        width: 100%;
-        height: 100%;
         object-fit: contain;
+        vertical-align: middle;
+        margin-left: 6px;
     }
-
-    .arena-label {
-        position: absolute;
-        bottom: 1px;
-        right: 3px;
-        font-size: 0.55rem;
-        font-weight: 700;
-        color: rgba(255, 255, 255, 0.5);
-        line-height: 1;
-    }
-
-    .no-league {
-        width: 48px;
-        height: 48px;
-        background: rgba(255, 255, 255, 0.05);
-        border-radius: 10px;
-        border: 1px dashed rgba(255, 255, 255, 0.1);
-    }
-
-    .m-main-info {
-        flex: 1;
+    .wer {
         min-width: 0;
     }
-
-    .m-name {
-        font-size: 1rem;
-        font-weight: 700;
-        color: #fff;
-        margin: 0 0 0.25rem 0;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .m-sub-info {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-size: 0.75rem;
-        color: rgba(255, 255, 255, 0.5);
-    }
-
-    .league-icon {
-        width: 1.25rem;
-        height: 1.25rem;
-        object-fit: contain;
-    }
-
-    .has-diff {
-        border-left: 3px solid #f59e0b;
-    }
-
-    .old-name {
-        font-size: 0.8em;
-        text-decoration: line-through;
-        opacity: 0.6;
-        margin-right: 0.5rem;
-    }
-
-    .m-role-label {
-        color: #5865f2;
+    .cr-zeile .name {
+        font-size: var(--t-l);
         font-weight: 600;
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        overflow-wrap: anywhere;
     }
-
-    .m-role-label.role-error {
-        color: #f59e0b;
-        animation: pulse-role 2s infinite;
+    .cr-zeile .tag {
+        display: block;
+        margin-top: 2px;
     }
-
-    .role-expected {
-        font-size: 0.65rem;
-        font-weight: 500;
-        opacity: 0.8;
-        background: rgba(245, 158, 11, 0.15);
-        padding: 2px 6px;
-        border-radius: 4px;
-        color: #f59e0b;
+    .alt {
+        color: var(--leise);
+        font-weight: 400;
+        font-size: var(--t-s);
     }
-
-    @keyframes pulse-role {
-        0% {
-            opacity: 1;
-        }
-        50% {
-            opacity: 0.7;
-        }
-        100% {
-            opacity: 1;
-        }
-    }
-
-    .m-kp-badge {
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
-        padding: 0.35rem 0.6rem;
-        background: rgba(237, 66, 69, 0.15);
-        border: 1px solid rgba(237, 66, 69, 0.3);
-        border-radius: 8px;
-        font-size: 0.75rem;
-        font-weight: 800;
-        color: #ed4245;
-        box-shadow: 0 4px 12px rgba(237, 66, 69, 0.2);
-    }
-
-    .kp-icon {
-        width: 14px;
-        height: 14px;
-    }
-
-    .max-sep {
-        opacity: 0.4;
-        margin: 0 -0.1rem;
-    }
-
-    .max-val {
-        opacity: 0.7;
-        font-size: 0.7rem;
-    }
-
-    .dot {
-        opacity: 0.3;
-    }
-
-    .m-points-info {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 0.5rem;
-    }
-
-    .m-th-badge {
-        padding: 0.35rem 0.75rem;
-        background: rgba(88, 101, 242, 0.2);
-        border: 1px solid rgba(88, 101, 242, 0.3);
-        border-radius: 8px;
-        font-size: 0.75rem;
-        font-weight: 700;
-        color: #8b9eff;
-    }
-
-    .m-stat-group {
-        display: flex;
-        gap: 0.5rem;
-    }
-
-    .m-trophies-badge {
-        display: flex;
-        align-items: center;
-        gap: 0.3rem;
-        padding: 0.25rem 0.5rem;
-        background: rgba(251, 191, 36, 0.1);
-        border-radius: 6px;
-        font-size: 0.7rem;
-        font-weight: 600;
-        color: #fbbf24;
-    }
-
-    .m-trophies-badge svg {
-        width: 12px;
-        height: 12px;
-    }
-
-    /* Card Footer */
-    .m-card-footer {
-        padding: 0.75rem 1.25rem 1rem;
-        border-top: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    .donation-bar-container {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-    }
-
-    .don-label {
-        font-size: 0.7rem;
-        color: rgba(255, 255, 255, 0.4);
-        text-transform: uppercase;
-    }
-
-    .donation-bar {
+    .verknuepft-punkt {
+        display: inline-block;
+        width: 6px;
         height: 6px;
-        background: rgba(255, 255, 255, 0.1);
-        border-radius: 3px;
-        overflow: hidden;
+        border-radius: 50%;
+        background: var(--eis);
+        margin-left: 6px;
+        vertical-align: middle;
     }
-
-    .don-fill {
-        height: 100%;
-        border-radius: 3px;
-        transition: width 0.3s ease;
+    .rolle {
+        font-size: var(--t-s);
+        color: var(--leise);
     }
-
-    .don-fill.given {
-        background: linear-gradient(90deg, #3ba55c, #57d47e);
+    .rolle.falsch {
+        color: var(--text);
     }
-
-    .don-values {
+    .rolle .abw {
+        display: block;
+        color: var(--eis);
+    }
+    .troph,
+    .kpzahl,
+    .spenden,
+    .lv {
+        text-align: right;
+        font-size: 0.8125rem;
+    }
+    .troph {
+        font-size: var(--t-m);
+    }
+    .kpzahl.rot {
+        color: #ffb4a8;
+    }
+    .cr-zeile.limit {
+        box-shadow: inset 2px 0 0 #ff8a7a;
+    }
+    .aenderungen {
         display: flex;
-        justify-content: space-between;
-        font-size: 0.75rem;
+        flex-direction: column;
+        gap: 4px;
+        font-size: var(--t-s);
     }
-
-    .given-val {
-        color: #3ba55c;
+    .aend .leise {
+        display: inline-block;
+        min-width: 5ch;
     }
-    .rec-val {
-        color: #5865f2;
+    .aend .alt {
+        margin-left: 8px;
+        color: var(--eis);
     }
-
-    /* Modal */
     .modal-backdrop {
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.8);
-        backdrop-filter: blur(8px);
+        background: rgba(0, 0, 0, 0.7);
         display: flex;
         align-items: center;
         justify-content: center;
         z-index: 1000;
-        padding: 2rem;
     }
-
     .modal-loading-minimal {
-        background: rgba(255, 255, 255, 0.05);
-        padding: 2rem;
-        border-radius: 20px;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 1.5rem;
+        gap: 16px;
+        color: var(--text);
     }
 
-    /* Light theme */
-    .clan-detail-page.light {
-        background: linear-gradient(180deg, #f8fafc, #f1f5f9);
-    }
 
-    .clan-detail-page.light .hero-overlay {
-        background: linear-gradient(
-            to bottom,
-            rgba(248, 250, 252, 0.6) 0%,
-            rgba(248, 250, 252, 0.98) 100%
-        );
-    }
-
-    .clan-detail-page.light .title-row h1,
-    .clan-detail-page.light .title-group h2,
-    .clan-detail-page.light .info-card h3,
-    .clan-detail-page.light .rank-name,
-    .clan-detail-page.light .info-item .value,
-    .clan-detail-page.light .m-name {
-        color: #1e293b;
-    }
-
-    .clan-detail-page.light .clan-desc,
-    .clan-detail-page.light .subtitle,
-    .clan-detail-page.light .q-label,
-    .clan-detail-page.light .info-item .label,
-    .clan-detail-page.light .m-sub-info,
-    .clan-detail-page.light .don-label {
-        color: #64748b;
-    }
-
-    .clan-detail-page.light .q-value {
-        color: #1e293b;
-    }
-
-    .clan-detail-page.light .reason-item {
-        background: rgba(0, 0, 0, 0.03);
-    }
-
-    .clan-detail-page.light .reason-name {
-        color: #1e293b;
-    }
-
-    .clan-detail-page.light .info-card,
-    .clan-detail-page.light .member-card,
-    .clan-detail-page.light .search-box {
-        background: rgba(255, 255, 255, 0.8);
-        border-color: rgba(0, 0, 0, 0.08);
-    }
-
-    .clan-detail-page.light .back-btn {
-        background: rgba(0, 0, 0, 0.05);
-        border-color: rgba(0, 0, 0, 0.1);
-        color: #1e293b;
-    }
-
-    .clan-detail-page.light .m-rank-indicator {
-        background: rgba(0, 0, 0, 0.05);
-        color: rgba(0, 0, 0, 0.4);
-    }
-
-    .clan-detail-page.light .m-tag-small {
-        color: rgba(0, 0, 0, 0.4);
-    }
-
-    .clan-detail-page.light .m-th-badge {
-        background: rgba(0, 0, 0, 0.05);
-        color: rgba(0, 0, 0, 0.6);
-    }
-
-    .clan-detail-page.light .m-trophies-badge {
-        background: rgba(217, 119, 6, 0.1);
-        border-color: rgba(217, 119, 6, 0.2);
-        color: #d97706;
-    }
-
-    .clan-detail-page.light .rank-val,
-    .clan-detail-page.light .rank-num {
-        color: #1e293b;
-    }
-
-    /* Diff Section Styles */
-    .diff-section {
-        margin-top: 2rem;
-        padding-top: 2rem;
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .diff-section .section-header-row {
-        border-bottom: none;
-        padding-bottom: 0;
-        margin-bottom: 1.5rem;
-    }
-
-    .diff-section .title-group h3 {
-        margin: 0;
-        font-size: 1.8rem;
-        font-weight: 800;
-        letter-spacing: -0.01em;
-    }
-
-    .light .diff-section {
-        border-top-color: rgba(0, 0, 0, 0.08);
-    }
-
-    .diff-grid-layout {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 2rem;
-        margin-top: 2rem;
-    }
-
-    .diff-category h4 {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        margin-bottom: 1.25rem;
-        font-size: 1.1rem;
-        font-weight: 700;
-        opacity: 0.8;
-    }
-
-    .indicator-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-    }
-    .indicator-dot.new {
-        background: #10b981;
-        box-shadow: 0 0 10px #10b981;
-    }
-    .indicator-dot.left {
-        background: #4b5563;
-    }
-
-    .diff-cards {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-    }
-
-    .mini-diff-card {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 1rem 1.25rem;
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        transition: all 0.2s;
-    }
-
-    .mini-diff-card.new {
-        border-left: 4px solid #10b981;
-    }
-    .mini-diff-card.left {
-        border-left: 4px solid #4b5563;
-        opacity: 0.7;
-    }
-
-    .mini-diff-card .m-info {
-        display: flex;
-        flex-direction: column;
-    }
-
-    .mini-diff-card .m-name {
-        font-weight: 700;
-        font-size: 1rem;
-    }
-
-    .mini-diff-card .m-tag {
-        font-size: 0.75rem;
-        font-family: 'JetBrains Mono', monospace;
-        opacity: 0.5;
-    }
-
-    .diff-table-container {
-        margin-top: 3rem;
-        background: rgba(255, 255, 255, 0.02);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 20px;
-        overflow: hidden;
-    }
-
-    .diff-table {
-        width: 100%;
-        border-collapse: collapse;
-    }
-
-    .diff-table th {
-        text-align: left;
-        padding: 1rem 1.5rem;
-        background: rgba(255, 255, 255, 0.05);
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .diff-table td {
-        padding: 1rem 1.5rem;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    .val-sc {
-        color: #3b82f6;
-        font-weight: 700;
-    }
-    .val-up {
-        color: #9ca3af;
-        text-decoration: line-through;
-        opacity: 0.6;
-    }
-
-    @media (max-width: 768px) {
-        .hero-content {
-            flex-direction: column;
-            text-align: center;
+    @media (max-width: 760px) {
+        .kopf-clan .titel {
+            grid-column: 1 / -1;
         }
-
-        .clan-info-main {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+        .kennzahlen {
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
         }
-
-        .title-row {
-            justify-content: center;
+        .kennzahlen b {
+            font-size: 1.5rem;
         }
-
-        .quick-stats {
-            justify-content: center;
+        .kennzahlen b.text {
+            font-size: 1.25rem;
         }
-
-        .members-grid {
+        .top-spalten {
             grid-template-columns: 1fr;
+            gap: 32px;
         }
-
-        .section-header-row {
-            flex-direction: column;
-            align-items: stretch;
-        }
-
-        .search-box {
+        .suche {
             width: 100%;
         }
-
-        .search-box input {
-            width: 100%;
+        .cr-zeile,
+        .cr-zeile:not(.kp),
+        .cr-zeile.kurz,
+        .cr-zeile.aendert {
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 4px 12px;
+            padding-block: 12px;
+        }
+        .cr-zeile .rang {
+            display: none;
+        }
+        .cr-zeile .wer {
+            grid-column: 1;
+            grid-row: 1;
+        }
+        .cr-zeile .troph {
+            grid-column: 2;
+            grid-row: 1;
+        }
+        .cr-zeile .lv {
+            display: none;
+        }
+        .cr-zeile .rolle,
+        .cr-zeile .aenderungen {
+            grid-column: 1;
+            grid-row: 2;
+        }
+        .cr-zeile .kpzahl {
+            grid-column: 2;
+            grid-row: 2;
+        }
+        .cr-zeile .spenden {
+            grid-column: 1 / 3;
+            grid-row: 3;
+            text-align: left;
+        }
+        .cr-zeile.kurz .lv {
+            display: block;
+            grid-column: 2;
+            grid-row: 1;
         }
     }
 </style>

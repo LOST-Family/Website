@@ -28,7 +28,7 @@ server {
     # ewig im Cache liegen. Eine fehlende Datei ist ein echtes 404 – vorher kam
     # dafür die Einstiegsseite mit 200 zurück, und der Browser zeigte nach einem
     # Deploy eine weiße Seite ("MIME type text/html" statt Skript).
-    location /assets/ {
+    location /_app/ {
         try_files $uri =404;
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
