@@ -322,10 +322,10 @@
                 {/if}
                 {#if club.kickpointReasons?.length}
                     <div class="liste">
-                        {#each club.kickpointReasons as reason}
+                        {#each [...club.kickpointReasons].sort((a, b) => b.amount - a.amount) as reason}
                             <div class="zeile kp-zeile">
                                 <span>{reason.name}</span>
-                                <span class="mono">{reason.amount}</span>
+                                <span class="mono">+{reason.amount}</span>
                             </div>
                         {/each}
                     </div>

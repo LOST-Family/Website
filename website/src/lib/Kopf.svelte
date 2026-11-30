@@ -384,41 +384,10 @@
 <div class="schleier" class:offen={mobileMenuOpen} on:click={() => (mobileMenuOpen = false)}></div>
 
 <style>
-    /* Nur was stil.css nicht hat: Konto-Knopf und -Menü. Listen mit Haarlinien statt Karte. */
+    /* Nur was stil.css nicht hat. */
     .platzhalter { display: inline-block; width: 104px; height: 44px; }
-    .konto { position: relative; }
-    .konto-knopf {
-        display: inline-flex; align-items: center; gap: 10px; min-height: 44px;
-        padding: 4px 14px 4px 4px; border-radius: 999px;
-        box-shadow: inset 0 0 0 1px var(--rahmen);
-        transition: background var(--t-fast) var(--ease);
-    }
-    .konto-knopf:hover { background: rgba(255, 255, 255, 0.06); }
-    .konto-knopf img, .initiale { width: 32px; height: 32px; border-radius: 50%; }
-    .initiale { display: inline-flex; align-items: center; justify-content: center; background: var(--fl); font-weight: 600; }
-    .konto-knopf .name { font-size: 0.9375rem; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .konto-menue {
-        position: absolute; right: 0; top: calc(100% + 8px); min-width: 240px; z-index: 40;
-        background: var(--fl); border-radius: var(--radius); padding: 8px;
-        box-shadow: inset 0 0 0 1px var(--linie), 0 16px 40px rgb(0 0 0 / 0.4);
-        display: flex; flex-direction: column;
-    }
-    .konto-menue .wer { padding: 8px 12px 12px; border-bottom: 1px solid var(--linie); margin-bottom: 4px; display: flex; flex-direction: column; }
-    .konto-menue a, .konto-menue .abmelden {
-        display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px;
-        font-size: 0.9375rem; color: #c9cdd6; text-align: left;
-    }
-    .konto-menue a:hover, .konto-menue .abmelden:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
-    .konto-menue .abmelden { border-top: 1px solid var(--linie); border-radius: 0 0 8px 8px; margin-top: 4px; color: var(--leise); }
-    .konto-mobil { display: none; }
+    /* Konto-Knopf/-Menü-Stile stehen in /stil.css (gemeinsam mit den statischen Seiten). */
     @media (max-width: 900px) {
-        .konto { display: none; }
         .platzhalter { display: none; }
-        .konto-mobil { display: flex; flex-direction: column; margin-top: 24px; }
-        .konto-mobil .wer { display: flex; gap: 12px; align-items: center; padding-bottom: 8px; }
-        .konto-mobil .wer img { width: 36px; height: 36px; border-radius: 50%; }
-        .konto-mobil .wer > span { display: flex; flex-direction: column; }
-        .konto-mobil a { font-size: var(--t-l) !important; font-weight: 500 !important; min-height: 48px !important; }
-        .konto-mobil .abmelden { min-height: 48px; text-align: left; color: var(--leise); }
     }
 </style>

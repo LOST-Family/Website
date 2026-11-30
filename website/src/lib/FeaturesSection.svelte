@@ -8,25 +8,42 @@
     export let bigFarmImage: string = '';
     export let twoVtwoImage: string = '';
 
-    const JAHR = 2026;
-    const KALENDER: [string, string, string, [number, number] | null, [number, number] | null][] = [
-        ['cwl', 'CWL', 'Clankriegsliga · alle Clans', [1, 11], [11, 11]],
-        ['1v1', '1v1-Event', 'Monatliches Turnier', [1, 11], [30, 11]],
-        ['perfect', 'Perfect Day Battle', 'Legend-Liga 1', [2, 11], [29, 11]],
-        ['trophy', 'Trophy Hunt', 'Legend-Liga 2', [16, 11], [22, 11]],
-        ['spieleabend', 'Spieleabend', 'Discord · jeden Samstag 20 Uhr', null, null],
-    ];
+    // Saisonkalender als Regeln (Max, Orga-Chat 28.10.: „alles kommt jeden Monat wieder“).
+    // Dieselben Regeln stehen in website-neu/baue.py (Seite /events) – bei Änderungen beide nachziehen.
+    type Termin = [string, string, string, Date | null, Date | null];
+    const tag = (j: number, m: number, d: number) => new Date(j, m, d);
+    const plus = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    // m ist 0-basiert; letzter Montag des Monats
+    function letzterMontag(j: number, m: number) {
+        const t = tag(j, m + 1, 0);
+        return plus(t, -((t.getDay() + 6) % 7));
+    }
+    function kalender(h: Date): Termin[] {
+        const j = h.getFullYear(), m = h.getMonth();
+        const erster = tag(j, m, 1);
+        // Legend-Saison: letzter Montag des Vormonats bis zum Tag vor dem letzten Montag dieses Monats
+        const pdVon = letzterMontag(m === 0 ? j - 1 : j, m === 0 ? 11 : m - 1);
+        const pdBis = plus(letzterMontag(j, m), -1);
+        const thVon = plus(erster, ((8 - erster.getDay()) % 7) + 14); // dritter Montag
+        return [
+            ['cwl', 'CWL', 'Clankriegsliga · alle Clans', erster, tag(j, m, 11)],
+            ['1v1', '1v1-Event', 'Monatliches Turnier', erster, tag(j, m + 1, 0)],
+            ['perfect', 'Perfect Day Battle', 'Legend-Liga 1', pdVon, pdBis],
+            ['trophy', 'Trophy Hunt', 'Legend-Liga 2', thVon, plus(thVon, 6)],
+            ['spieleabend', 'Spieleabend', 'Discord · jeden Samstag 20 Uhr', null, null],
+        ];
+    }
+    const HEUTE = new Date();
+    HEUTE.setHours(0, 0, 0, 0);
+    const KALENDER = kalender(HEUTE);
     export const anzahl = KALENDER.length;
 
     const p2 = (n: number) => String(n).padStart(2, '0');
-    function stand(von: [number, number] | null, bis: [number, number] | null) {
-        if (!von || !bis) return { text: 'Jeden Samstag', laeuft: false };
-        const heute = new Date();
-        heute.setHours(0, 0, 0, 0);
-        const v = new Date(JAHR, von[1] - 1, von[0]);
-        const b = new Date(JAHR, bis[1] - 1, bis[0]);
-        if (v <= heute && heute <= b) return { text: 'Läuft', laeuft: true };
-        const tage = Math.round((v.getTime() - heute.getTime()) / 864e5);
+    const kurz = (d: Date) => `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.`;
+    function stand(v: Date | null, b: Date | null) {
+        if (!v || !b) return { text: 'Jeden Samstag', laeuft: false };
+        if (v <= HEUTE && HEUTE <= b) return { text: 'Läuft', laeuft: true };
+        const tage = Math.round((v.getTime() - HEUTE.getTime()) / 864e5);
         if (tage > 0) return { text: tage > 1 ? `in ${tage} Tagen` : 'morgen', laeuft: false };
         return { text: 'vorbei', laeuft: false };
     }
@@ -46,7 +63,7 @@
                     <div class="name">{name}</div>
                     <div class="unter">{unter}</div>
                 </div>
-                <span class="mono zeit">{von && bis ? `${p2(von[0])}.${p2(von[1])}. – ${p2(bis[0])}.${p2(bis[1])}.` : 'Sa · 20:00'}</span>
+                <span class="mono zeit">{von && bis ? `${kurz(von)} – ${kurz(bis)}` : 'Sa · 20:00'}</span>
                 <span class="stand" class:laeuft={st.laeuft}>{st.text}</span>
             </div>
         {/each}

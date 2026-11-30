@@ -397,9 +397,9 @@
             <div><b>{clan.clanScore?.toLocaleString('de-DE') ?? '0'}</b><span>Clan-Punkte</span></div>
             <div><b>{clan.members ?? '0'} / 50</b><span>Mitglieder</span></div>
             <div><b class="text">{clan.type === 'inviteOnly' ? 'Auf Einladung' : clan.type === 'open' ? 'Offen' : 'Geschlossen'}</b><span>Beitritt</span></div>
-            <div><b>{clan.requiredTrophies ?? '0'}</b><span>Benötigte Trophäen</span></div>
-            <div><b>{clan.donationsPerWeek ?? '0'}</b><span>Spenden pro Woche</span></div>
-            <div><b>{clan.clanWarTrophies ?? '0'}</b><span>Kriegstrophäen</span></div>
+            <div><b>{(clan.requiredTrophies ?? 0).toLocaleString('de-DE')}</b><span>Benötigte Trophäen</span></div>
+            <div><b>{(clan.donationsPerWeek ?? 0).toLocaleString('de-DE')}</b><span>Spenden pro Woche</span></div>
+            <div><b>{(clan.clanWarTrophies ?? 0).toLocaleString('de-DE')}</b><span>Kriegstrophäen</span></div>
         </section>
         {#if clan.location?.name}
             <p class="standort unter">Standort: {clan.location.name}</p>

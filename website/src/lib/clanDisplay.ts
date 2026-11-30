@@ -44,6 +44,9 @@ export function getClanBanner(clanName: string, gameType?: GameType): string {
     if (name.includes('F2P 2') || name.includes('F2P2')) return bannerF2P2;
     if (name.includes('F2P')) return bannerF2P;
     if (name.includes('GP')) return bannerGP;
+    // LOST 8 (wieder offen seit 11/2026) traegt auf Discord Anthrazit
+    // (Rolle "Anführer 8" #3d3a3f) – vor den Ziffern, falls je "VIII" kommt.
+    if (name.includes('8') || name.includes('VIII')) return bannerAnthrazit;
     if (name.includes('7') || name.includes('VII')) return banner7;
     if (name.includes('6') || name.includes('VI')) return banner6;
     if (name.includes('4') || name.includes('IV')) return banner4;
@@ -62,6 +65,7 @@ export function getClanColor(name: string, index: number): string {
     if (n.includes('PASS')) return '#be4d40';
     if (n.includes('GP')) return '#a5025a';
     if (n.includes('ANTHRAZIT')) return '#3d3a3f';
+    if (n.includes('8') || n.includes('VIII')) return '#3d3a3f';
 
     if (n.includes('F2P 2') || n.includes('F2P2')) return '#05762b';
     if (n.includes('F2P')) return '#c90000';
