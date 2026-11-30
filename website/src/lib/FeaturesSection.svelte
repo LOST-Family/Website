@@ -22,8 +22,13 @@
         const j = h.getFullYear(), m = h.getMonth();
         const erster = tag(j, m, 1);
         // Legend-Saison: letzter Montag des Vormonats bis zum Tag vor dem letzten Montag dieses Monats
-        const pdVon = letzterMontag(m === 0 ? j - 1 : j, m === 0 ? 11 : m - 1);
-        const pdBis = plus(letzterMontag(j, m), -1);
+        let pdVon = letzterMontag(m === 0 ? j - 1 : j, m === 0 ? 11 : m - 1);
+        let pdBis = plus(letzterMontag(j, m), -1);
+        if (h > pdBis) {
+            // ab dem letzten Montag läuft schon die nächste Saison – nicht bis Monatsende „vorbei“ zeigen
+            pdVon = letzterMontag(j, m);
+            pdBis = plus(letzterMontag(m === 11 ? j + 1 : j, m === 11 ? 0 : m + 1), -1);
+        }
         const thVon = plus(erster, ((8 - erster.getDay()) % 7) + 14); // dritter Montag
         return [
             ['cwl', 'CWL', 'Clankriegsliga · alle Clans', erster, tag(j, m, 11)],
