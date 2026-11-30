@@ -317,6 +317,13 @@
                     >
                 </div>
             </div>
+
+            <div class="nav-item">
+                <a
+                    class="nav-link"
+                    href="https://neu.lost-family.de/minecraft.html">Minecraft</a
+                >
+            </div>
         </nav>
 
         <div class="header-actions">
@@ -745,6 +752,14 @@
                     class="drawer-sub-link"
                     on:click|preventDefault={() => navigate('bs/clans')}
                     >Clubs</a
+                >
+            </div>
+
+            <div class="drawer-nav-item">
+                <a
+                    class="drawer-nav-link"
+                    href="https://neu.lost-family.de/minecraft.html"
+                    >Minecraft</a
                 >
             </div>
         </div>
