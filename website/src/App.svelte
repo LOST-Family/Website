@@ -27,7 +27,6 @@
     import lostLogo from './assets/Logos/Lost.png';
 
     // Banners
-    import lostBanner from './assets/Assets/banner-lost.png';
 
     // Assets for features
     import kothImage from './assets/Assets/koth.png';

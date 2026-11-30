@@ -51,7 +51,7 @@
     let sideclans: Array<{ clan_tag: string; name: string }> = [];
     let laden = true;
     let ladefehler: string | null = null;
-    let offen = false;
+    let offen = true;
 
     let statusFilter = '';
     let typFilter = '';
@@ -221,7 +221,7 @@
         >();
         for (const k of kanaele) {
             bekannt.set(k.id, {
-                name: (k.thread ? '🧵 ' : '# ') + k.name,
+                name: (k.thread ? '↳ ' : '# ') + k.name,
                 kategorie: k.category ?? 'Ohne Kategorie',
             });
         }
@@ -229,7 +229,7 @@
             if (e.channelId && !bekannt.has(e.channelId)) {
                 bekannt.set(e.channelId, {
                     name: e.channelName
-                        ? '🧵 ' + e.channelName
+                        ? '↳ ' + e.channelName
                         : `Unbekannt (${e.channelId})`,
                     kategorie: 'Von Events benutzt',
                 });
@@ -502,37 +502,28 @@
         if (ergebnis.ok) await laden_();
     }
 
-    function aufklappen() {
-        offen = !offen;
-        if (offen && events.length === 0 && !ladefehler) {
-            laden_();
-            nebensachenLaden();
-        }
-    }
-
     onMount(() => {
         formularZuruecksetzen();
+        laden_();
+        nebensachenLaden();
     });
 </script>
 
-<section class="le-section" class:light={theme === 'light'}>
-    <button class="le-kopf" on:click={aufklappen} aria-expanded={offen}>
-        <div class="le-titel">
-            <h2>Automatische Erinnerungen</h2>
-            <p class="le-unter">
-                Was der Bot von selbst postet und bestraft — für diesen Clan und
-                seine CWL-Ableger
-            </p>
-        </div>
-        <span class="le-pfeil" class:auf={offen}>▾</span>
-    </button>
+<section class="le-section">
+    <div class="le-titel">
+        <h2>Automatische Erinnerungen</h2>
+        <p class="unter">
+            Was der Bot von selbst postet und bestraft – für diesen Clan und
+            seine CWL-Ableger.
+        </p>
+    </div>
 
     {#if offen}
-        <div class="le-inhalt" transition:slide={{ duration: 200 }}>
+        <div class="le-inhalt">
             {#if laden}
-                <p class="le-hinweis">Wird geladen …</p>
+                <p class="hinweis">Wird geladen …</p>
             {:else if ladefehler}
-                <p class="le-fehler">{ladefehler}</p>
+                <p class="fehler">{ladefehler}</p>
                 <button class="le-knopf" on:click={laden_}
                     >Erneut versuchen</button
                 >
@@ -660,7 +651,7 @@
                                     {/each}
                                 </select>
                                 <small
-                                    >🧵 sind Threads. Archivierte Threads stehen
+                                    >Einträge mit ↳ sind Threads. Archivierte Threads stehen
                                     nur dann hier, wenn sie schon von einem Event
                                     benutzt werden.</small
                                 >
@@ -1009,279 +1000,235 @@
 
 <style>
     .le-section {
-        --le-rand: rgba(255, 255, 255, 0.08);
-        --le-karte: rgba(20, 20, 30, 0.7);
-        --le-dim: rgba(255, 255, 255, 0.6);
-        --le-akzent: #5865f2;
-        margin-top: 2rem;
-        border: 1px solid var(--le-rand);
-        border-radius: 16px;
-        background: var(--le-karte);
-        overflow: hidden;
+        padding-bottom: 32px;
     }
-    .le-section.light {
-        --le-rand: rgba(0, 0, 0, 0.08);
-        --le-karte: #ffffff;
-        --le-dim: rgba(0, 0, 0, 0.6);
-        color: #111;
-    }
-
-    .le-kopf {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        padding: 1.25rem 1.5rem;
-        background: none;
-        border: none;
-        color: inherit;
-        cursor: pointer;
-        text-align: left;
+    .le-titel {
+        margin-bottom: 24px;
     }
     .le-titel h2 {
-        margin: 0;
-        font-size: 1.25rem;
+        font-size: var(--t-l);
+        font-weight: 600;
+        letter-spacing: -0.02em;
     }
-    .le-unter {
-        margin: 0.25rem 0 0;
-        font-size: 0.85rem;
-        color: var(--le-dim);
-    }
-    .le-pfeil {
-        margin-left: auto;
-        transition: transform 0.2s;
-        font-size: 1.2rem;
-    }
-    .le-pfeil.auf {
-        transform: rotate(180deg);
-    }
-
-    .le-inhalt {
-        padding: 0 1.5rem 1.5rem;
-    }
-
     .le-leiste {
         display: flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 12px;
         flex-wrap: wrap;
-        margin-bottom: 1rem;
+        margin-bottom: 16px;
     }
     .le-luecke {
         flex: 1;
     }
     .le-zahl {
-        font-size: 0.85rem;
-        color: var(--le-dim);
+        font-family: Mono, monospace;
+        font-size: 0.8125rem;
+        color: var(--leise);
     }
-
     .le-knopf {
-        padding: 0.45rem 0.9rem;
-        border-radius: 8px;
-        border: 1px solid var(--le-rand);
-        background: transparent;
-        color: inherit;
-        cursor: pointer;
-        font-size: 0.85rem;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 999px;
+        box-shadow: inset 0 0 0 1px var(--rahmen);
+        font-size: var(--t-s);
     }
     .le-knopf:hover:not(:disabled) {
-        border-color: var(--le-akzent);
+        background: rgba(255, 255, 255, 0.06);
     }
     .le-knopf:disabled {
         opacity: 0.5;
         cursor: default;
     }
     .le-knopf.primaer {
-        background: var(--le-akzent);
-        border-color: var(--le-akzent);
-        color: #fff;
+        background: var(--akzent);
+        color: var(--bg);
+        box-shadow: none;
+        font-weight: 600;
     }
-    .le-knopf.gefahr:hover:not(:disabled) {
-        border-color: #e74c3c;
-        color: #e74c3c;
+    .le-knopf.primaer:hover:not(:disabled) {
+        background: var(--akzent-hell);
     }
-
-    .le-hinweis,
-    .le-fehler {
-        color: var(--le-dim);
-        font-size: 0.9rem;
+    .le-knopf.gefahr {
+        color: #ffb4a8;
+        box-shadow: inset 0 0 0 1px #ffb4a8;
     }
-    .le-fehler {
-        color: #e74c3c;
-    }
-
     .le-meldung {
-        padding: 0.6rem 0.9rem;
-        border-radius: 8px;
-        border: 1px solid rgba(46, 204, 113, 0.4);
-        background: rgba(46, 204, 113, 0.08);
-        font-size: 0.9rem;
+        margin: 0 0 16px;
+        font-size: var(--t-s);
+        color: var(--eis);
     }
     .le-meldung.fehler {
-        border-color: rgba(231, 76, 60, 0.4);
-        background: rgba(231, 76, 60, 0.08);
+        color: #ffb4a8;
     }
-
     .le-formular {
-        border: 1px solid var(--le-rand);
-        border-radius: 12px;
-        padding: 1rem;
-        margin-bottom: 1.25rem;
+        padding: 24px 0;
+        margin-bottom: 24px;
+        border-top: 1px solid var(--linie);
+        border-bottom: 1px solid var(--linie);
     }
     .le-formular h3 {
-        margin: 0 0 0.75rem;
-        font-size: 1rem;
+        font-size: var(--t-l);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        margin-bottom: 16px;
     }
     .le-felder {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 0.75rem;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px 24px;
     }
     .le-felder label {
         display: flex;
         flex-direction: column;
-        gap: 0.3rem;
-        font-size: 0.85rem;
-        color: var(--le-dim);
+        gap: 4px;
+        font-size: var(--t-s);
+        color: var(--leise);
     }
     .le-felder label.breit {
         grid-column: 1 / -1;
     }
     .le-felder small {
-        font-size: 0.75rem;
-        line-height: 1.35;
+        font-size: 0.8125rem;
+        line-height: 1.4;
     }
     .le-felder code {
-        font-size: 0.75rem;
-        padding: 0 0.2rem;
-        border-radius: 3px;
-        background: rgba(128, 128, 128, 0.2);
+        font-family: Mono, monospace;
+        color: var(--text);
     }
     .le-formular-fuss {
         display: flex;
-        gap: 0.5rem;
-        margin-top: 1rem;
+        gap: 8px;
+        margin-top: 24px;
     }
-
     select,
     input,
     textarea {
-        padding: 0.45rem 0.6rem;
-        border-radius: 8px;
-        border: 1px solid var(--le-rand);
-        background: rgba(128, 128, 128, 0.1);
-        color: inherit;
-        font-size: 0.9rem;
-        font-family: inherit;
+        min-height: 44px;
+        padding: 8px 0;
+        border: 0;
+        border-bottom: 1px solid var(--rahmen);
+        background: none;
+        color: var(--text);
+        font: inherit;
+        font-size: var(--t-m);
+        border-radius: 0;
+    }
+    select {
+        background: var(--bg);
+        padding-left: 8px;
+    }
+    select:focus,
+    input:focus,
+    textarea:focus {
+        outline: none;
+        border-color: var(--akzent);
     }
     select:disabled,
     input:disabled {
         opacity: 0.5;
     }
-
+    textarea {
+        resize: vertical;
+    }
+    .le-leiste select {
+        min-width: 160px;
+    }
     .le-gruppe {
-        margin: 1.5rem 0 0.75rem;
-        font-size: 0.95rem;
         display: flex;
         align-items: baseline;
-        gap: 0.5rem;
         flex-wrap: wrap;
+        gap: 4px 12px;
+        font-size: var(--t-l);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        margin: 40px 0 12px;
     }
     .le-tag {
-        font-size: 0.8rem;
-        color: var(--le-dim);
-        font-weight: normal;
+        font-family: Mono, monospace;
+        font-size: 0.8125rem;
+        font-weight: 400;
+        color: var(--leise);
     }
     .le-warnung {
-        color: #e67e22;
-        font-size: 0.8rem;
-        font-weight: normal;
+        color: #ffb4a8;
+        font-size: var(--t-s);
+        font-weight: 400;
     }
-
     .le-liste {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-        gap: 0.75rem;
+        border-top: 1px solid var(--linie);
     }
-
     .le-karte {
-        border: 1px solid var(--le-rand);
-        border-radius: 12px;
-        padding: 0.9rem;
-    }
-    .le-karte.verpasst {
-        border-color: rgba(231, 76, 60, 0.5);
+        padding: 16px 0;
+        border-bottom: 1px solid var(--linie);
     }
     .le-karte header {
         display: flex;
-        align-items: center;
-        gap: 0.4rem;
+        align-items: baseline;
         flex-wrap: wrap;
-        font-size: 0.9rem;
-        margin-bottom: 0.6rem;
+        gap: 4px 12px;
+        margin-bottom: 8px;
     }
-    .le-trenner,
-    .le-id {
-        color: var(--le-dim);
+    .le-karte header strong {
+        font-weight: 600;
+    }
+    .le-trenner {
+        color: var(--leise);
     }
     .le-id {
         margin-left: auto;
-        font-size: 0.75rem;
+        font-family: Mono, monospace;
+        font-size: 0.8125rem;
+        color: var(--leise);
     }
-
     .le-status {
-        font-size: 0.7rem;
-        padding: 0.15rem 0.45rem;
-        border-radius: 999px;
-        border: 1px solid currentColor;
+        font-size: var(--t-s);
+        color: var(--leise);
     }
     .s-scheduled {
-        color: #2ecc71;
-    }
-    .s-waiting {
-        color: #95a5a6;
-    }
-    .s-fired {
-        color: #3498db;
+        color: var(--eis);
     }
     .s-missed {
-        color: #e74c3c;
+        color: #ffb4a8;
     }
-
     .le-karte dl {
         margin: 0;
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-        gap: 0.4rem 0.75rem;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 8px 24px;
     }
     .le-karte dl div.breit {
         grid-column: 1 / -1;
     }
     .le-karte dt {
-        font-size: 0.7rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: var(--le-dim);
+        font-size: var(--t-s);
+        color: var(--leise);
     }
     .le-karte dd {
-        margin: 0.1rem 0 0;
-        font-size: 0.85rem;
+        margin: 0;
+        font-size: 0.9375rem;
+        overflow-wrap: anywhere;
     }
     .le-karte dd small {
         display: block;
-        color: var(--le-dim);
-        font-size: 0.75rem;
+        color: var(--leise);
     }
-
     .le-karte footer {
         display: flex;
         align-items: center;
-        gap: 0.5rem;
-        margin-top: 0.8rem;
         flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
     }
     .le-frage {
-        font-size: 0.85rem;
-        color: #e67e22;
+        font-size: var(--t-s);
+        color: var(--leise);
+    }
+    @media (max-width: 640px) {
+        .le-leiste select {
+            flex: 1 1 100%;
+        }
+        .le-karte dl {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
     }
 </style>
