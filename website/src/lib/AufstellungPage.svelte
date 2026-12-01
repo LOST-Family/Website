@@ -36,8 +36,11 @@
     let beschaeftigt = false;
     let verweigert = false;
 
+    /** Der Bot schreibt Namen discordtypisch in `Backticks`; hier werden daraus „Anführungszeichen“. */
+    const lesbar = (t: string) => t.replace(/`([^`]*)`/g, '„$1“');
+
     function zeige(m: Meldung) {
-        meldung = m;
+        meldung = { ...m, text: lesbar(m.text), hinweise: m.hinweise.map(lesbar) };
         if (meldungTimer) clearTimeout(meldungTimer);
         // Fehler und Hinweise bleiben stehen, bis man sie wegklickt.
         if (m.art === 'ok' && m.hinweise.length === 0) {
@@ -345,7 +348,10 @@
 
     async function rosterStatus(t: Teilnehmer) {
         const nach = t.status === 'signup' ? 'signoff' : 'signup';
-        await schreibe('roster/status', { name: rosterName, tag: t.tag, von: t.status, nach }, ladeRoster);
+        // Die Zeile wandert in die andere Liste; dort soll sie nicht aufgeklappt auftauchen.
+        if (await schreibe('roster/status', { name: rosterName, tag: t.tag, von: t.status, nach }, ladeRoster)) {
+            offen = null;
+        }
     }
 
     async function rosterEntfernen(t: Teilnehmer) {
@@ -459,7 +465,7 @@
                 {/if}
                 {#if f2p}
                     <div class="kopfzeile">
-                        <label class="feld schmal">
+                        <label class="af-feld schmal">
                             <span class="label">Saison</span>
                             <select bind:value={saison} on:change={() => ladeF2p(saison)} disabled={beschaeftigt}>
                                 {#each f2p.saisons as s (s.season)}
@@ -485,7 +491,7 @@
                             {@render suchfeld()}
                             {#if gewaehlt}
                                 <div class="reihe">
-                                    <label class="feld schmal">
+                                    <label class="af-feld schmal">
                                         <span class="label">In Team</span>
                                         <select bind:value={neuTeam}>
                                             {#each f2p.teams as t (t.teamNo)}
@@ -556,7 +562,7 @@
                 {/if}
                 {#if rosters.length}
                     <div class="kopfzeile">
-                        <label class="feld breit">
+                        <label class="af-feld breit">
                             <span class="label">Roster</span>
                             <select bind:value={rosterName} on:change={() => { offen = null; ladeRoster(); }} disabled={beschaeftigt}>
                                 {#each rosters as r (r.name)}
@@ -635,7 +641,7 @@
             <button type="button" class="textlink" on:click={sucheZuruecksetzen}>Anderen wählen</button>
         </div>
     {:else}
-        <label class="feld">
+        <label class="af-feld">
             <span class="label">Name oder Tag</span>
             <input
                 type="text"
@@ -706,7 +712,7 @@
         {/if}
         {#if entfernenTag === s.tag}
             <div class="bestaetigen">
-                <label class="feld">
+                <label class="af-feld">
                     <span class="label">Grund (wer wollte es, warum)</span>
                     <input type="text" bind:value={entfernenGrund} maxlength="300" />
                 </label>
@@ -750,7 +756,7 @@
                                 </button>
                                 {#if andereRoster.length}
                                     <div class="reihe">
-                                        <label class="feld schmal">
+                                        <label class="af-feld schmal">
                                             <span class="sr">Ziel-Roster</span>
                                             <select bind:value={zielRoster}>
                                                 {#each andereRoster as r (r.name)}
@@ -810,16 +816,16 @@
         max-width: 64ch;
         padding-bottom: 10px;
     }
-    .feld {
+    .af-feld {
         display: flex;
         flex-direction: column;
         gap: 6px;
         min-width: 0;
     }
-    .feld.schmal {
+    .af-feld.schmal {
         min-width: 180px;
     }
-    .feld.breit {
+    .af-feld.breit {
         min-width: min(100%, 360px);
     }
     .label {
@@ -838,6 +844,7 @@
         font: inherit;
         font-size: 1rem;
         width: 100%;
+        box-sizing: border-box;
     }
     select option {
         background: var(--fl);
@@ -1085,7 +1092,7 @@
         .zeile-cwl {
             grid-template-columns: minmax(0, 1fr) 76px 44px;
         }
-        .kopfzeile .feld {
+        .kopfzeile .af-feld {
             width: 100%;
         }
     }
