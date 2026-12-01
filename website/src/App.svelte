@@ -21,6 +21,7 @@
     import AdminPage from './lib/AdminPage.svelte';
     import TicketsPage from './lib/TicketsPage.svelte';
     import CWLPage from './lib/CWLPage.svelte';
+    import AufstellungPage from './lib/AufstellungPage.svelte';
     import Fuss from './lib/Fuss.svelte';
 
     // Logos
@@ -57,7 +58,7 @@
 
     $: aktiv = /^\/(coc|cr|bs)\/(clans|clan\/)|^\/clan\//.test(currentPath)
         ? 'clans'
-        : currentPath === '/coc/cwl'
+        : currentPath === '/coc/cwl' || currentPath === '/coc/aufstellung'
           ? 'cwl'
           : '';
 
@@ -164,6 +165,8 @@
             />
         {:else if currentPath === '/coc/cwl'}
             <CWLPage {theme} {apiBaseUrl} />
+        {:else if currentPath === '/coc/aufstellung'}
+            <AufstellungPage {apiBaseUrl} />
         {:else if currentPath === '/coc/clans'}
             <ClansPage
                 {theme}

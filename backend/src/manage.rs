@@ -53,7 +53,37 @@ const ERLAUBTE_AKTIONEN: &[&str] = &[
     "links/relink",
     "links/unlink",
     "copyreasons",
+    // Roster und F2P-CWL-Aufstellung (seit 01.12.2026, nur Clash of Clans).
+    // Recht und Prüfungen wie bei /roster und /f2pcwl macht der LOST Manager
+    // (`lostmanager/verwaltung/Aufstellung.java`); geschrieben wird nur, wenn
+    // der mitgeschickte Stand (`von`) noch gilt, sonst kommt 409.
+    "roster/uebersicht",
+    "roster/liste",
+    "roster/eintragen",
+    "roster/status",
+    "roster/entfernen",
+    "roster/verschieben",
+    "f2pcwl/uebersicht",
+    "f2pcwl/hinzufuegen",
+    "f2pcwl/verschieben",
+    "f2pcwl/entfernen",
+    "spieler/suche",
 ];
+
+/// Aktionen, die nur lesen. Sie laufen über denselben Weg, weil nur der Bot
+/// entscheiden darf, wer die Listen sehen darf (Vize und höher) — aber sie
+/// landen nicht im Protokoll-Kanal, sonst stünde dort jeder Seitenaufruf.
+const NUR_LESEN: &[&str] = &[
+    "roster/uebersicht",
+    "roster/liste",
+    "f2pcwl/uebersicht",
+    "spieler/suche",
+];
+
+/// Diese Aktionen kennt nur der LOST Manager.
+fn nur_clash_of_clans(aktion: &str) -> bool {
+    aktion.starts_with("roster/") || aktion.starts_with("f2pcwl/") || aktion == "spieler/suche"
+}
 
 /// Felder, die im Protokoll nie auftauchen. `discordUserId` steht dort ohnehin
 /// schon als „wer", und ein Token hat in einer Discord-Nachricht nichts zu
@@ -112,6 +142,13 @@ pub async fn manage_weiterleitung(
             "error": "Diese Aktion ist über die Website nicht verfügbar"
         }));
     }
+
+    if nur_clash_of_clans(&aktion) && game != GameType::ClashOfClans {
+        return HttpResponse::NotFound().json(json!({
+            "error": "Diese Aktion gibt es nur bei Clash of Clans"
+        }));
+    }
+    let nur_lesen = NUR_LESEN.contains(&aktion.as_str());
 
     let (upstream, token) = match game {
         GameType::ClashOfClans => (data.upstream_coc_url.clone(), data.coc_api_token.clone()),
@@ -173,6 +210,10 @@ pub async fn manage_weiterleitung(
         }
         Err(e) => {
             error!("Schreibweg: {} nicht erreichbar: {}", ziel, e);
+            if nur_lesen {
+                return HttpResponse::BadGateway()
+                    .json(json!({ "error": "Der Bot ist gerade nicht erreichbar" }));
+            }
             protokolliere(
                 &data,
                 &user.claims.sub,
@@ -188,6 +229,9 @@ pub async fn manage_weiterleitung(
         }
     };
 
+    if nur_lesen {
+        return weiterreichen(status.as_u16(), rumpf);
+    }
     info!(
         "Schreibweg: {} → {}/{} ⇒ {}",
         user.claims.sub, spiel_kuerzel, aktion, status
@@ -203,10 +247,14 @@ pub async fn manage_weiterleitung(
     )
     .await;
 
-    // Antwort samt Statuscode unverändert durchreichen — auch die 403 des Bots.
-    // Seine Begründung ist die verbindliche, sie soll den Nutzer erreichen.
+    weiterreichen(status.as_u16(), rumpf)
+}
+
+/// Antwort samt Statuscode unverändert durchreichen — auch die 403 des Bots.
+/// Seine Begründung ist die verbindliche, sie soll den Nutzer erreichen.
+fn weiterreichen(status: u16, rumpf: String) -> HttpResponse {
     let mut aus = HttpResponse::build(
-        actix_web::http::StatusCode::from_u16(status.as_u16())
+        actix_web::http::StatusCode::from_u16(status)
             .unwrap_or(actix_web::http::StatusCode::BAD_GATEWAY),
     );
     aus.content_type("application/json");
@@ -295,5 +343,37 @@ fn kurz(v: &Value) -> String {
         format!("{}…", s.chars().take(120).collect::<String>())
     } else {
         s
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn leseaktionen_stehen_auch_in_der_positivliste() {
+        for a in NUR_LESEN {
+            assert!(ERLAUBTE_AKTIONEN.contains(a), "{a} fehlt in ERLAUBTE_AKTIONEN");
+        }
+    }
+
+    #[test]
+    fn schreibaktionen_der_aufstellung_werden_protokolliert() {
+        for a in [
+            "roster/eintragen",
+            "roster/status",
+            "roster/entfernen",
+            "roster/verschieben",
+            "f2pcwl/hinzufuegen",
+            "f2pcwl/verschieben",
+            "f2pcwl/entfernen",
+        ] {
+            assert!(ERLAUBTE_AKTIONEN.contains(&a), "{a} fehlt");
+            assert!(!NUR_LESEN.contains(&a), "{a} darf nicht als nur lesend gelten");
+            assert!(nur_clash_of_clans(a));
+        }
+        // Die alten Aktionen bleiben für alle drei Spiele offen.
+        assert!(!nur_clash_of_clans("members/edit"));
+        assert!(!nur_clash_of_clans("clanconfig"));
     }
 }

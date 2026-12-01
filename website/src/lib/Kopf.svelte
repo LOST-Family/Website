@@ -1,6 +1,6 @@
 <script lang="ts">
     import { createEventDispatcher, onMount, onDestroy } from 'svelte';
-    import { user, loading, login, logout } from './auth';
+    import { user, loading, login, logout, hasRequiredRole } from './auth';
     import { ticketGuilds, verwaltungVerfuegbar } from './tickets';
 
     export let aktiv: string = '';
@@ -290,6 +290,11 @@
                         text: 'Dein Clan',
                     }
                   : { href: '/my-clans', text: 'Deine Clans' },
+              // Roster und F2P-CWL bearbeiten: nur Vize und höher. Die echte
+              // Prüfung macht der LOST Manager; das hier blendet nur ein.
+              ...($user.is_admin || hasRequiredRole($user.highest_role, 'COLEADER')
+                  ? [{ href: '/coc/aufstellung', text: 'Roster & CWL' }]
+                  : []),
               ...(($ticketGuilds ?? []).length > 0 || $verwaltungVerfuegbar
                   ? [{ href: '/tickets', text: 'Tickets' }]
                   : []),
