@@ -311,9 +311,8 @@ async fn protokolliere(
                 { "name": "Angaben",  "value": if felder.is_empty() {
                         "—".to_string()
                     } else {
-                        let t = felder.join("\n");
                         // Discord nimmt höchstens 1024 Zeichen je Feld.
-                        if t.len() > 1000 { format!("{}…", &t[..1000]) } else { t }
+                        angaben_kuerzen(felder.join("\n"))
                     }, "inline": false }
             ]
         }]
@@ -329,6 +328,20 @@ async fn protokolliere(
     if let Err(e) = ergebnis {
         // Nur vermerken, nicht scheitern lassen.
         warn!("Schreibweg: Protokoll nach Discord fehlgeschlagen: {e}");
+    }
+}
+
+/// Das Feld „Angaben" auf höchstens 1000 Zeichen kürzen. Gezählt wird in
+/// **Zeichen**: bis 02.12.2026 stand hier `&t[..1000]`, ein Schnitt nach Bytes,
+/// der mitten in einem Umlaut oder im „…" aus `kurz` das Backend abstürzen ließ
+/// (`byte index 1000 is not a char boundary`) — und zwar erst, nachdem der Bot
+/// die Aktion schon ausgeführt hatte: gespeichert, aber Fehler im Browser und
+/// kein Protokoll.
+fn angaben_kuerzen(t: String) -> String {
+    if t.chars().count() > 1000 {
+        format!("{}…", t.chars().take(1000).collect::<String>())
+    } else {
+        t
     }
 }
 
@@ -375,5 +388,26 @@ mod tests {
         // Die alten Aktionen bleiben für alle drei Spiele offen.
         assert!(!nur_clash_of_clans("members/edit"));
         assert!(!nur_clash_of_clans("clanconfig"));
+    }
+
+    #[test]
+    fn angaben_kuerzen_schneidet_nie_mitten_im_zeichen() {
+        // Kurzes bleibt, wie es ist.
+        assert_eq!(angaben_kuerzen("grund: ä".to_string()), "grund: ä");
+        // 999 ASCII-Zeichen, dann Umlaute: Byte 1000 liegt mitten im ersten „ä" —
+        // genau der Fall, an dem `&t[..1000]` abgestürzt ist.
+        let lang = format!("{}{}", "a".repeat(999), "ä".repeat(50));
+        assert!(!lang.is_char_boundary(1000));
+        let k = angaben_kuerzen(lang);
+        assert_eq!(k.chars().count(), 1001);
+        assert!(k.ends_with("ä…"));
+        // Wie echt: viele von `kurz` gekürzte Felder mit Umlauten und „…".
+        let felder: Vec<String> = (0..12)
+            .map(|i| format!("feld{i}: {}", kurz(&Value::String("äöü ".repeat(60)))))
+            .collect();
+        let k = angaben_kuerzen(felder.join("\n"));
+        assert_eq!(k.chars().count(), 1001);
+        // Discord nimmt 1024 Zeichen je Feld.
+        assert!(k.chars().count() <= 1024);
     }
 }
