@@ -282,7 +282,11 @@
         const merke = (html: string) => `\u0000${teile.push(html) - 1}\u0000`;
         let t = esc(roh);
         t = t.replace(/`([^`\n]+)`/g, (_, c) => merke(`<code>${c}</code>`));
-        t = t.replace(/https?:\/\/[^\s<]*[^\s<.,;:!?)\]]/g, (u) =>
+        // Der Text ist hier schon maskiert: ein `&` beginnt immer eine Entität.
+        // Nur `&amp;` (ein echtes &) gehört zur Adresse; an `&lt;`, `&gt;`,
+        // `&quot;` endet sie – sonst wandert bei `<https://…>` oder
+        // "https://…" ein halbes `&gt`/`&quot` in den Link.
+        t = t.replace(/https?:\/\/(?:&amp;|[^\s<&])*(?:&amp;|[^\s<&.,;:!?)\]*~])/g, (u) =>
             merke(`<a href="${u}" target="_blank" rel="noreferrer">${u}</a>`),
         );
         t = t
