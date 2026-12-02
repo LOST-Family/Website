@@ -437,7 +437,7 @@
                                         <span class="abw">Beim Bot: {getRoleDisplay(m.upstream_role, 'cr')}</span>
                                     {/if}
                                 </span>
-                                {#if m.expLevel}{#if m.expLevel}<span class="mono leise lv">LV {m.expLevel}</span>{:else}<span></span>{/if}{/if}
+                                {#if m.expLevel}<span class="mono leise lv">LV {m.expLevel}</span>{:else}<span></span>{/if}
                             </button>
                         {/each}
                     </div>

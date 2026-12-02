@@ -555,6 +555,10 @@
         leftMembers.length > 0 ||
         changedMembers.length > 0;
     $: if (!hasDifferences && reiter === 'abweichungen') reiter = 'mitglieder';
+    // Fällt ein Reiter weg (Ansicht-als gewechselt, Clan ohne Regeln), bliebe
+    // der Inhalt sonst leer.
+    $: if (reiter === 'erinnerungen' && !hasPrivilegedAccess) reiter = 'mitglieder';
+    $: if (reiter === 'regeln' && clan && !clan.kickpointReasons?.length) reiter = 'mitglieder';
 </script>
 
 {#snippet mitgliedZeile(m: Player, mitAenderungen: boolean)}
@@ -599,8 +603,8 @@
             {#if hasKickpointAccess && isAtKickpointLimit(m)}
                 <span
                     class="mono kpmarke"
-                    title="{getActiveKickpointCount(m)} aktive Kickpoints – Limit erreicht"
-                    >{getActiveKickpointCount(m)} KP</span
+                    title="{getActiveKickpointSum(m)} aktive Kickpunkte ({getActiveKickpointCount(m)} Einträge) – Limit erreicht"
+                    >{getActiveKickpointSum(m)} KP</span
                 >
             {/if}
         </span>
@@ -643,12 +647,13 @@
             >
         </div>
     {:else if clan}
-        {@const vorn = clan.name.includes(' ')
-            ? clan.name.slice(0, clan.name.lastIndexOf(' '))
+        {@const clanName = clan.name || ''}
+        {@const vorn = clanName.includes(' ')
+            ? clanName.slice(0, clanName.lastIndexOf(' '))
             : ''}
-        {@const hinten = clan.name.includes(' ')
-            ? clan.name.slice(clan.name.lastIndexOf(' ') + 1)
-            : clan.name}
+        {@const hinten = clanName.includes(' ')
+            ? clanName.slice(clanName.lastIndexOf(' ') + 1)
+            : clanName}
         <button
             class="zurueck textlink"
             on:click={() =>

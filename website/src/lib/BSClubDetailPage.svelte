@@ -286,6 +286,9 @@
                 <h1 class="d">{club.nameDB || club.name}<br /><span class="eis">Club</span></h1>
             </div>
             <div class="neben">
+                <button class="textlink zurueck" on:click={() => dispatch('navigate', backPath.slice(1))}>
+                    ← {backPath === '/my-clans' ? 'Deine Clans' : backPath === '/admin/clans' ? 'Clan Admin' : 'Alle Clubs'}
+                </button>
                 <span class="mono">{club.tag}</span>
                 {#if club.description}
                     <p class="beschreibung">{club.description}</p>
@@ -376,7 +379,7 @@
                             <span class="rolle" class:falsch={rangFalsch(member)}>
                                 {getRoleDisplay(member.role, 'bs')}
                                 {#if rangFalsch(member)}
-                                    <span class="abw">Im Spiel statt: {getRoleDisplay(member.upstream_role || '', 'bs')}</span>
+                                    <span class="abw">Beim Bot: {getRoleDisplay(member.upstream_role || '', 'bs')}</span>
                                 {/if}
                             </span>
                             {#if hasKickpointAccess}
@@ -574,6 +577,11 @@
     }
     .rolle.falsch {
         color: var(--text);
+    }
+    .zurueck {
+        align-self: flex-start;
+        color: var(--leise);
+        padding: 0;
     }
     .rolle .abw {
         display: block;
