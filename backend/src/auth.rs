@@ -6,14 +6,13 @@ use actix_web::{
 };
 use chrono::{Duration as ChronoDuration, Utc};
 use jsonwebtoken::{EncodingKey, Header, encode};
-use log::error;
+use log::{error, warn};
 use oauth2::{AuthorizationCode, CsrfToken, Scope, TokenResponse};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
 pub struct AuthRequest {
     code: String,
-    #[allow(dead_code)]
     state: String,
 }
 
@@ -69,22 +68,87 @@ pub fn has_required_role(user_role: Option<&str>, required_role: &str) -> bool {
     user_priority >= required_priority
 }
 
+// Der OAuth-state gegen Login-CSRF: ohne Prüfung könnte eine fremde Seite den
+// Besucher mit ihrem eigenen Discord-Code durch den Callback schicken und ihn
+// so unbemerkt in ein fremdes Konto einloggen. Der state wird beim Start der
+// Anmeldung in einem kurzlebigen Keks gemerkt und im Callback verglichen.
+const STATE_KEKS: &str = "oauth_state";
+// Login und Callback liegen beide unter /auth/discord/ (nginx reicht /auth/
+// unter der Adresse der Website durch); woanders braucht den Keks niemand.
+const STATE_KEKS_PFAD: &str = "/auth/discord";
+const STATE_KEKS_MINUTEN: i64 = 10;
+
+/// Der state-Keks. Ohne Domain, also nur für den Host, der ihn gesetzt hat —
+/// das ist derselbe, zu dem Discord zurückleitet. SameSite=Lax muss sein: der
+/// Rückweg von discord.com ist ein Seitenwechsel von außen, bei Strict käme
+/// der Keks dort nicht mit. Zum Löschen dieselben Angaben mit `dauer` 0.
+fn state_keks(wert: String, ueber_https: bool, dauer: Duration) -> Cookie<'static> {
+    Cookie::build(STATE_KEKS, wert)
+        .path(STATE_KEKS_PFAD)
+        .secure(ueber_https)
+        .http_only(true)
+        .same_site(SameSite::Lax)
+        .max_age(dauer)
+        .finish()
+}
+
+/// Passt der state aus der Rückleitung zu dem, den dieser Browser beim Start
+/// der Anmeldung bekommen hat? Fehlender oder leerer Keks heißt nein.
+fn state_stimmt(keks: Option<&str>, aus_rueckleitung: &str) -> bool {
+    matches!(keks, Some(k) if !k.is_empty() && k == aus_rueckleitung)
+}
+
 pub async fn discord_login(data: web::Data<AppState>) -> impl Responder {
-    let (auth_url, _csrf_token): (reqwest::Url, CsrfToken) = data
+    let (auth_url, csrf_token): (reqwest::Url, CsrfToken) = data
         .oauth_client
         .authorize_url(CsrfToken::new_random)
         .add_scope(Scope::new("identify".to_string()))
         .url();
 
+    let ueber_https = data.frontend_url.starts_with("https://");
     HttpResponse::Found()
         .append_header(("Location", auth_url.to_string()))
+        // Die Antwort gilt nur für diesen einen Browser — kein Zwischenspeicher
+        // (Cloudflare, Browser) darf sie für einen zweiten aufheben.
+        .append_header(("Cache-Control", "no-store"))
+        .cookie(state_keks(
+            csrf_token.secret().clone(),
+            ueber_https,
+            Duration::minutes(STATE_KEKS_MINUTEN),
+        ))
         .finish()
 }
 
 pub async fn discord_callback(
+    req: HttpRequest,
     data: web::Data<AppState>,
     query: web::Query<AuthRequest>,
-) -> impl Responder {
+) -> HttpResponse {
+    let keks = req.cookie(STATE_KEKS);
+    let mut antwort = if state_stimmt(keks.as_ref().map(|k| k.value()), &query.state) {
+        anmeldung_abschliessen(data.clone(), query).await
+    } else {
+        warn!(
+            "OAuth-Callback abgewiesen: state {}",
+            if keks.is_some() { "weicht ab" } else { "fehlt (kein Keks)" }
+        );
+        HttpResponse::BadRequest().json(ErrorResponse {
+            error: "Anmeldung abgelaufen oder ungültig – bitte neu anmelden".into(),
+        })
+    };
+
+    // Der state gilt genau einmal: Keks in jedem Fall wieder wegnehmen.
+    let ueber_https = data.frontend_url.starts_with("https://");
+    if let Err(e) = antwort.add_cookie(&state_keks(String::new(), ueber_https, Duration::seconds(0))) {
+        error!("state-Keks konnte nicht gelöscht werden: {:?}", e);
+    }
+    antwort
+}
+
+async fn anmeldung_abschliessen(
+    data: web::Data<AppState>,
+    query: web::Query<AuthRequest>,
+) -> HttpResponse {
     let code = AuthorizationCode::new(query.code.clone());
     let token: oauth2::basic::BasicTokenResponse = match data
         .oauth_client
@@ -673,6 +737,191 @@ impl FromRequest for OptionalAuthenticatedUser {
                 Err(_) => Ok(OptionalAuthenticatedUser { user: None }),
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod state_tests {
+    use super::*;
+    use actix_web::{App, http::StatusCode, test as probe};
+    use oauth2::{AuthUrl, ClientId, ClientSecret, RedirectUrl, TokenUrl, basic::BasicClient};
+
+    #[test]
+    fn nur_gleicher_state_stimmt() {
+        assert!(state_stimmt(Some("abc"), "abc"));
+        assert!(!state_stimmt(Some("abc"), "abd"));
+        assert!(!state_stimmt(None, "abc"));
+        // Leerer Keks gegen leeren Parameter darf nicht als gleich durchgehen.
+        assert!(!state_stimmt(Some(""), ""));
+    }
+
+    #[test]
+    fn state_keks_ist_kurzlebig_und_eng() {
+        let k = state_keks("abc".into(), true, Duration::minutes(STATE_KEKS_MINUTEN));
+        assert_eq!(k.name(), "oauth_state");
+        assert_eq!(k.path(), Some("/auth/discord"));
+        assert_eq!(k.http_only(), Some(true));
+        assert_eq!(k.secure(), Some(true));
+        // Lax, nicht Strict: der Rückweg von discord.com muss ihn mitbringen.
+        assert_eq!(k.same_site(), Some(SameSite::Lax));
+        assert_eq!(k.max_age(), Some(Duration::minutes(10)));
+        // Ohne Domain: gilt nur für den Host, der ihn gesetzt hat.
+        assert_eq!(k.domain(), None);
+        // Lokal über HTTP darf secure nicht gesetzt sein, sonst käme er nie zurück.
+        let lokal = state_keks("abc".into(), false, Duration::minutes(10));
+        assert_eq!(lokal.secure(), Some(false));
+    }
+
+    // AppState ohne Außenwelt: die Datenbank wird nie angefasst (connect_lazy),
+    // der Token-Endpunkt zeigt auf einen geschlossenen lokalen Port — kommt ein
+    // Callback an der state-Prüfung vorbei, scheitert er dort sofort.
+    fn probe_state(frontend_url: &str) -> web::Data<AppState> {
+        let oauth_client = BasicClient::new(ClientId::new("probe".into()))
+            .set_client_secret(ClientSecret::new("probe".into()))
+            .set_auth_uri(AuthUrl::new("https://discord.com/api/oauth2/authorize".into()).unwrap())
+            .set_token_uri(TokenUrl::new("http://127.0.0.1:9/token".into()).unwrap())
+            .set_redirect_uri(
+                RedirectUrl::new(format!("{}/auth/discord/callback", frontend_url)).unwrap(),
+            );
+        web::Data::new(AppState {
+            client: oauth2::reqwest::Client::new(),
+            upstream_coc_url: "http://127.0.0.1:9".into(),
+            coc_api_token: String::new(),
+            upstream_cr_url: "http://127.0.0.1:9".into(),
+            cr_api_token: String::new(),
+            upstream_bs_url: None,
+            bs_api_token: None,
+            clash_of_clans_api_token: String::new(),
+            clash_royale_api_token: String::new(),
+            brawl_stars_api_token: String::new(),
+            upstream_ticket_url: None,
+            ticket_api_token: None,
+            db_pool: sqlx::postgres::PgPoolOptions::new()
+                .connect_lazy("postgres://probe@127.0.0.1:9/probe")
+                .unwrap(),
+            geschlossene_clans: vec![],
+            oauth_client,
+            jwt_secret: "probe-geheimnis".into(),
+            frontend_url: frontend_url.into(),
+            background_refresh_interval: 10,
+            log_webhook: None,
+        })
+    }
+
+    macro_rules! probe_app {
+        ($frontend:expr) => {
+            probe::init_service(
+                App::new()
+                    .app_data(probe_state($frontend))
+                    .route("/auth/discord/login", web::get().to(discord_login))
+                    .route("/auth/discord/callback", web::get().to(discord_callback)),
+            )
+            .await
+        };
+    }
+
+    fn gesetzter_keks<B>(antwort: &actix_web::dev::ServiceResponse<B>) -> Cookie<'static> {
+        antwort
+            .response()
+            .cookies()
+            .find(|k| k.name() == STATE_KEKS)
+            .expect("state-Keks fehlt in der Antwort")
+            .into_owned()
+    }
+
+    async fn fehlertext<B: actix_web::body::MessageBody>(
+        antwort: actix_web::dev::ServiceResponse<B>,
+    ) -> String {
+        let v: serde_json::Value = probe::read_body_json(antwort).await;
+        v["error"].as_str().unwrap_or_default().to_string()
+    }
+
+    #[actix_web::test]
+    async fn login_merkt_den_state_im_keks() {
+        let app = probe_app!("https://lost-family.de");
+        let antwort =
+            probe::call_service(&app, probe::TestRequest::get().uri("/auth/discord/login").to_request())
+                .await;
+        assert_eq!(antwort.status(), StatusCode::FOUND);
+
+        let ziel = antwort.headers().get("Location").unwrap().to_str().unwrap().to_string();
+        let ziel = reqwest::Url::parse(&ziel).unwrap();
+        let state = ziel
+            .query_pairs()
+            .find(|(k, _)| k == "state")
+            .map(|(_, v)| v.into_owned())
+            .expect("state fehlt in der Discord-Adresse");
+        assert!(state.len() >= 16, "state zu kurz: {}", state.len());
+
+        let keks = gesetzter_keks(&antwort);
+        assert_eq!(keks.value(), state);
+        assert_eq!(keks.secure(), Some(true));
+        assert_eq!(keks.http_only(), Some(true));
+        assert_eq!(keks.same_site(), Some(SameSite::Lax));
+        assert_eq!(keks.path(), Some("/auth/discord"));
+        assert_eq!(antwort.headers().get("Cache-Control").unwrap(), "no-store");
+    }
+
+    #[actix_web::test]
+    async fn zwei_logins_bekommen_verschiedene_states() {
+        let app = probe_app!("https://lost-family.de");
+        let a = probe::call_service(&app, probe::TestRequest::get().uri("/auth/discord/login").to_request()).await;
+        let b = probe::call_service(&app, probe::TestRequest::get().uri("/auth/discord/login").to_request()).await;
+        assert_ne!(gesetzter_keks(&a).value(), gesetzter_keks(&b).value());
+    }
+
+    #[actix_web::test]
+    async fn callback_ohne_keks_wird_abgewiesen() {
+        let app = probe_app!("https://lost-family.de");
+        let antwort = probe::call_service(
+            &app,
+            probe::TestRequest::get().uri("/auth/discord/callback?code=x&state=abc").to_request(),
+        )
+        .await;
+        assert_eq!(antwort.status(), StatusCode::BAD_REQUEST);
+        assert!(fehlertext(antwort).await.contains("neu anmelden"));
+    }
+
+    #[actix_web::test]
+    async fn callback_mit_fremdem_state_wird_abgewiesen_und_keks_geloescht() {
+        let app = probe_app!("https://lost-family.de");
+        let antwort = probe::call_service(
+            &app,
+            probe::TestRequest::get()
+                .uri("/auth/discord/callback?code=x&state=vom-angreifer")
+                .cookie(Cookie::new(STATE_KEKS, "vom-opfer"))
+                .to_request(),
+        )
+        .await;
+        assert_eq!(antwort.status(), StatusCode::BAD_REQUEST);
+        let keks = gesetzter_keks(&antwort);
+        assert_eq!(keks.value(), "");
+        assert_eq!(keks.max_age(), Some(Duration::seconds(0)));
+        // Gelöscht wird nur, was in Pfad und secure zum gesetzten Keks passt.
+        assert_eq!(keks.path(), Some("/auth/discord"));
+        assert_eq!(keks.secure(), Some(true));
+        assert!(fehlertext(antwort).await.contains("neu anmelden"));
+    }
+
+    #[actix_web::test]
+    async fn callback_mit_passendem_state_kommt_bis_zum_token_tausch() {
+        let app = probe_app!("http://localhost:5173");
+        let antwort = probe::call_service(
+            &app,
+            probe::TestRequest::get()
+                .uri("/auth/discord/callback?code=x&state=abc")
+                .cookie(Cookie::new(STATE_KEKS, "abc"))
+                .to_request(),
+        )
+        .await;
+        // Die state-Prüfung ist bestanden; gescheitert wird erst am (hier
+        // absichtlich unerreichbaren) Token-Endpunkt. Der Keks ist trotzdem weg.
+        assert_eq!(antwort.status(), StatusCode::BAD_REQUEST);
+        let keks = gesetzter_keks(&antwort);
+        assert_eq!(keks.max_age(), Some(Duration::seconds(0)));
+        // Lokal (http) ohne Secure — aus der Kopfzeile gelesen heißt das "nicht gesetzt".
+        assert_ne!(keks.secure(), Some(true));
+        assert_eq!(fehlertext(antwort).await, "Failed to exchange token");
     }
 }
 
