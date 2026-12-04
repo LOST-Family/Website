@@ -127,6 +127,9 @@ pub async fn discord_callback(
     // Fetch extra metadata from internal APIs
     let mut final_is_admin = false;
     let mut final_highest_role = "NOTINCLAN".to_string();
+    // Ein Bot hat nicht oder unbrauchbar geantwortet (404 zählt nicht dazu:
+    // das heißt "kennt den Nutzer nicht").
+    let mut bot_ausfall = false;
     let mut final_nickname = None;
     let mut coc_linked = Vec::new();
     let mut cr_linked = Vec::new();
@@ -149,6 +152,9 @@ pub async fn discord_callback(
                 final_nickname = m.nickname;
                 coc_linked = m.linked_players;
                 cr_linked = m.linked_cr_players;
+            } else {
+                error!("CoC metadata parse error");
+                bot_ausfall = true;
             }
         }
         Ok(res) if res.status() == 404 => {
@@ -156,9 +162,11 @@ pub async fn discord_callback(
         }
         Ok(res) => {
             error!("CoC metadata fetch failed: {}", res.status());
+            bot_ausfall = true;
         }
         Err(e) => {
             error!("CoC metadata request error: {:?}", e);
+            bot_ausfall = true;
         }
     }
 
@@ -198,6 +206,9 @@ pub async fn discord_callback(
                         cr_linked.push(tag);
                     }
                 }
+            } else {
+                error!("CR metadata parse error");
+                bot_ausfall = true;
             }
         }
         Ok(res) if res.status() == 404 => {
@@ -205,9 +216,11 @@ pub async fn discord_callback(
         }
         Ok(res) => {
             error!("CR metadata fetch failed: {}", res.status());
+            bot_ausfall = true;
         }
         Err(e) => {
             error!("CR metadata request error: {:?}", e);
+            bot_ausfall = true;
         }
     }
 
@@ -240,6 +253,9 @@ pub async fn discord_callback(
                             bs_linked.push(tag);
                         }
                     }
+                } else {
+                    error!("BS metadata parse error");
+                    bot_ausfall = true;
                 }
             }
             Ok(res) if res.status() == 404 => {
@@ -247,11 +263,32 @@ pub async fn discord_callback(
             }
             Ok(res) => {
                 error!("BS metadata fetch failed: {}", res.status());
+                bot_ausfall = true;
             }
             Err(e) => {
                 error!("BS metadata request error: {:?}", e);
+                bot_ausfall = true;
             }
         }
+    }
+
+    // Bot-Ausfall: den bisherigen Rang nicht mit NOTINCLAN überschreiben.
+    if bot_ausfall {
+        let alter_stand = match sqlx::query_as::<_, (Option<String>, bool)>(
+            "SELECT highest_role, is_admin FROM users WHERE discord_id = $1",
+        )
+        .bind(&user_info.id)
+        .fetch_optional(&data.db_pool)
+        .await
+        {
+            Ok(stand) => stand,
+            Err(e) => {
+                error!("Database error reading previous role: {:?}", e);
+                None
+            }
+        };
+        (final_highest_role, final_is_admin) =
+            rang_bei_bot_ausfall(final_highest_role, final_is_admin, bot_ausfall, alter_stand);
     }
 
     // Elevation: if user is admin, guarantee they have ADMIN role in token
@@ -351,6 +388,94 @@ pub async fn discord_callback(
         .append_header(("Location", data.frontend_url.clone()))
         .cookie(cookie)
         .finish()
+}
+
+/// Rang und Admin-Marke, die bei der Anmeldung gespeichert werden.
+///
+/// Hat ein Bot nicht geantwortet (Fehler, kein 404 — etwa mitten in seinem
+/// Neustart), fehlt sein Anteil am Rang. Früher wurde dann NOTINCLAN
+/// gespeichert und blieb bis zur nächsten Anmeldung stehen. Jetzt gilt in dem
+/// Fall der bisherige Stand aus `users` weiter, soweit er höher ist; was die
+/// erreichbaren Bots melden, zählt trotzdem. Antworten alle Bots, zählt allein
+/// ihre Antwort — auch eine Herabstufung.
+fn rang_bei_bot_ausfall(
+    neue_rolle: String,
+    neu_admin: bool,
+    bot_ausfall: bool,
+    alter_stand: Option<(Option<String>, bool)>,
+) -> (String, bool) {
+    if !bot_ausfall {
+        return (neue_rolle, neu_admin);
+    }
+    let Some((alte_rolle, alt_admin)) = alter_stand else {
+        return (neue_rolle, neu_admin);
+    };
+    let rolle = match alte_rolle {
+        Some(alt) if get_role_priority(&alt) > get_role_priority(&neue_rolle) => alt,
+        _ => neue_rolle,
+    };
+    (rolle, neu_admin || alt_admin)
+}
+
+#[cfg(test)]
+mod bot_ausfall_tests {
+    use super::rang_bei_bot_ausfall;
+
+    fn alt(rolle: &str, admin: bool) -> Option<(Option<String>, bool)> {
+        Some((Some(rolle.to_string()), admin))
+    }
+
+    #[test]
+    fn ohne_ausfall_zaehlt_nur_die_antwort_der_bots() {
+        // Auch eine Herabstufung: der alte Stand darf sie nicht aufhalten.
+        assert_eq!(
+            rang_bei_bot_ausfall("NOTINCLAN".into(), false, false, alt("COLEADER", true)),
+            ("NOTINCLAN".to_string(), false)
+        );
+    }
+
+    #[test]
+    fn ausfall_behaelt_den_alten_rang() {
+        assert_eq!(
+            rang_bei_bot_ausfall("NOTINCLAN".into(), false, true, alt("COLEADER", false)),
+            ("COLEADER".to_string(), false)
+        );
+    }
+
+    #[test]
+    fn ausfall_behaelt_die_admin_marke() {
+        assert_eq!(
+            rang_bei_bot_ausfall("NOTINCLAN".into(), false, true, alt("ADMIN", true)),
+            ("ADMIN".to_string(), true)
+        );
+    }
+
+    #[test]
+    fn ausfall_eines_bots_laesst_hoeheren_rang_der_anderen_gelten() {
+        // CoC-Bot weg, der CR-Bot meldet inzwischen Vize: das Höhere zählt.
+        assert_eq!(
+            rang_bei_bot_ausfall("COLEADER".into(), false, true, alt("MEMBER", false)),
+            ("COLEADER".to_string(), false)
+        );
+        // Umgekehrt: CR meldet Mitglied, der Vize-Rang kam vom fehlenden CoC-Bot.
+        assert_eq!(
+            rang_bei_bot_ausfall("MEMBER".into(), false, true, alt("COLEADER", false)),
+            ("COLEADER".to_string(), false)
+        );
+    }
+
+    #[test]
+    fn ausfall_bei_erster_anmeldung_bleibt_beim_gemeldeten() {
+        assert_eq!(
+            rang_bei_bot_ausfall("NOTINCLAN".into(), false, true, None),
+            ("NOTINCLAN".to_string(), false)
+        );
+        // Zeile vorhanden, Rang aber nie gesetzt.
+        assert_eq!(
+            rang_bei_bot_ausfall("MEMBER".into(), false, true, Some((None, false))),
+            ("MEMBER".to_string(), false)
+        );
+    }
 }
 
 pub async fn get_me(data: web::Data<AppState>, user: AuthenticatedUser) -> impl Responder {
