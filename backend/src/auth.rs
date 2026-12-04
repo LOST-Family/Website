@@ -48,13 +48,17 @@ struct UserMetadata {
 }
 
 pub fn get_role_priority(role: &str) -> i32 {
+    // LOST Manager (CoC) und lostcrmanager melden LEADER / COLEADER / ELDER,
+    // der lostbsmanager dieselben Ränge als PRESIDENT / COPRESIDENT / SENIOR
+    // (und NOTINCLUB statt NOTINCLAN). Ohne die Club-Namen fiel hier jeder
+    // auf 0, der nur in Brawl Stars Anführer oder Vize ist.
     match role.to_uppercase().as_str() {
         "ADMIN" => 1000,
-        "LEADER" => 100,
-        "COLEADER" => 80,
-        "ELDER" => 50,
+        "LEADER" | "PRESIDENT" => 100,
+        "COLEADER" | "COPRESIDENT" => 80,
+        "ELDER" | "SENIOR" => 50,
         "MEMBER" => 10,
-        "NOTINCLAN" | "NOTMEMBER" => 0,
+        "NOTINCLAN" | "NOTINCLUB" | "NOTMEMBER" => 0,
         _ => 0,
     }
 }
@@ -620,5 +624,43 @@ mod jwt_tests {
         // {"alg":"none","typ":"JWT"} ohne Signatur
         let t = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxMjMiLCJyb2xlIjoiQURNSU4iLCJleHAiOjQxMDI0NDQ4MDB9.";
         assert!(pruefen(t, GEHEIM).is_none());
+    }
+}
+
+#[cfg(test)]
+mod rollen_tests {
+    use super::{get_role_priority, has_required_role};
+
+    #[test]
+    fn club_raenge_zaehlen_wie_clan_raenge() {
+        // So meldet sie der lostbsmanager (Player.RoleType).
+        assert_eq!(get_role_priority("PRESIDENT"), get_role_priority("LEADER"));
+        assert_eq!(get_role_priority("COPRESIDENT"), get_role_priority("COLEADER"));
+        assert_eq!(get_role_priority("SENIOR"), get_role_priority("ELDER"));
+        assert_eq!(get_role_priority("PRESIDENT"), 100);
+        assert_eq!(get_role_priority("COPRESIDENT"), 80);
+        assert_eq!(get_role_priority("SENIOR"), 50);
+    }
+
+    #[test]
+    fn club_vize_besteht_die_vize_pruefung() {
+        assert!(has_required_role(Some("PRESIDENT"), "COLEADER"));
+        assert!(has_required_role(Some("COPRESIDENT"), "COLEADER"));
+        assert!(!has_required_role(Some("SENIOR"), "COLEADER"));
+        assert!(!has_required_role(Some("MEMBER"), "COLEADER"));
+    }
+
+    #[test]
+    fn nicht_im_club_und_unbekanntes_bleiben_null() {
+        assert_eq!(get_role_priority("NOTINCLUB"), 0);
+        assert_eq!(get_role_priority("NOTINCLAN"), 0);
+        assert_eq!(get_role_priority("irgendwas"), 0);
+        assert!(!has_required_role(Some("NOTINCLUB"), "MEMBER"));
+        assert!(!has_required_role(None, "MEMBER"));
+    }
+
+    #[test]
+    fn gross_und_kleinschreibung_egal() {
+        assert_eq!(get_role_priority("copresident"), 80);
     }
 }

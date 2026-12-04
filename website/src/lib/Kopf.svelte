@@ -238,9 +238,9 @@
     function rolle(r: string | null | undefined) {
         switch ((r || '').toUpperCase()) {
             case 'ADMIN': return 'Admin';
-            case 'LEADER': return 'Anführer';
-            case 'COLEADER': return 'Vize-Anführer';
-            case 'ELDER': return 'Ältester';
+            case 'LEADER': case 'PRESIDENT': return 'Anführer';
+            case 'COLEADER': case 'COPRESIDENT': return 'Vize-Anführer';
+            case 'ELDER': case 'SENIOR': return 'Ältester';
             case 'MEMBER': return 'Mitglied';
             default: return 'Gast';
         }

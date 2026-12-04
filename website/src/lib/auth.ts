@@ -50,15 +50,21 @@ export function getRolePriority(role: string | null | undefined): number {
     switch (role.toUpperCase()) {
         case 'ADMIN':
             return 1000;
+        // Der lostbsmanager nennt dieselben Ränge PRESIDENT / COPRESIDENT /
+        // SENIOR; muss zu get_role_priority im Backend passen.
         case 'LEADER':
+        case 'PRESIDENT':
             return 100;
         case 'COLEADER':
+        case 'COPRESIDENT':
             return 80;
         case 'ELDER':
+        case 'SENIOR':
             return 50;
         case 'MEMBER':
             return 10;
         case 'NOTINCLAN':
+        case 'NOTINCLUB':
         case 'NOTMEMBER':
             return 0;
         default:
