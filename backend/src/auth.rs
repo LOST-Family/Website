@@ -188,153 +188,15 @@ async fn anmeldung_abschliessen(
         }
     };
 
-    // Fetch extra metadata from internal APIs
-    let mut final_is_admin = false;
-    let mut final_highest_role = "NOTINCLAN".to_string();
-    // Ein Bot hat nicht oder unbrauchbar geantwortet (404 zählt nicht dazu:
-    // das heißt "kennt den Nutzer nicht").
-    let mut bot_ausfall = false;
-    let mut final_nickname = None;
-    let mut coc_linked = Vec::new();
-    let mut cr_linked = Vec::new();
-    let mut bs_linked = Vec::new();
-
-    // 1. Fetch from CoC Upstream
-    match client
-        .get(format!(
-            "{}/api/users/{}",
-            data.upstream_coc_url, user_info.id
-        ))
-        .header("Authorization", format!("Bearer {}", data.coc_api_token))
-        .send()
-        .await
-    {
-        Ok(res) if res.status().is_success() => {
-            if let Ok(m) = res.json::<UserMetadata>().await {
-                final_is_admin = m.admin;
-                final_highest_role = m.highest_role.unwrap_or_else(|| "NOTINCLAN".to_string());
-                final_nickname = m.nickname;
-                coc_linked = m.linked_players;
-                cr_linked = m.linked_cr_players;
-            } else {
-                error!("CoC metadata parse error");
-                bot_ausfall = true;
-            }
-        }
-        Ok(res) if res.status() == 404 => {
-            // Not in CoC clan, handled by default values
-        }
-        Ok(res) => {
-            error!("CoC metadata fetch failed: {}", res.status());
-            bot_ausfall = true;
-        }
-        Err(e) => {
-            error!("CoC metadata request error: {:?}", e);
-            bot_ausfall = true;
-        }
-    }
-
-    // 2. Fetch from CR Upstream
-    match client
-        .get(format!(
-            "{}/api/users/{}",
-            data.upstream_cr_url, user_info.id
-        ))
-        .header("Authorization", format!("Bearer {}", data.cr_api_token))
-        .send()
-        .await
-    {
-        Ok(res) if res.status().is_success() => {
-            if let Ok(m) = res.json::<UserMetadata>().await {
-                if m.admin {
-                    final_is_admin = true;
-                }
-
-                let cr_role = m.highest_role.unwrap_or_else(|| "NOTINCLAN".to_string());
-                if get_role_priority(&cr_role) > get_role_priority(&final_highest_role) {
-                    final_highest_role = cr_role;
-                }
-
-                if final_nickname.is_none() {
-                    final_nickname = m.nickname;
-                }
-
-                // In the CR bot, "linkedPlayers" and "linkedCrPlayers" are both CR accounts
-                for tag in m.linked_players {
-                    if !cr_linked.contains(&tag) {
-                        cr_linked.push(tag);
-                    }
-                }
-                for tag in m.linked_cr_players {
-                    if !cr_linked.contains(&tag) {
-                        cr_linked.push(tag);
-                    }
-                }
-            } else {
-                error!("CR metadata parse error");
-                bot_ausfall = true;
-            }
-        }
-        Ok(res) if res.status() == 404 => {
-            // Not in CR clan
-        }
-        Ok(res) => {
-            error!("CR metadata fetch failed: {}", res.status());
-            bot_ausfall = true;
-        }
-        Err(e) => {
-            error!("CR metadata request error: {:?}", e);
-            bot_ausfall = true;
-        }
-    }
-
-    // 3. Fetch from BS Upstream (nur wenn der Bot konfiguriert ist)
-    if let (Some(bs_url), Some(bs_token)) = (&data.upstream_bs_url, &data.bs_api_token) {
-        match client
-            .get(format!("{}/api/users/{}", bs_url, user_info.id))
-            .header("Authorization", format!("Bearer {}", bs_token))
-            .send()
-            .await
-        {
-            Ok(res) if res.status().is_success() => {
-                if let Ok(m) = res.json::<UserMetadata>().await {
-                    if m.admin {
-                        final_is_admin = true;
-                    }
-
-                    let bs_role = m.highest_role.unwrap_or_else(|| "NOTINCLAN".to_string());
-                    if get_role_priority(&bs_role) > get_role_priority(&final_highest_role) {
-                        final_highest_role = bs_role;
-                    }
-
-                    if final_nickname.is_none() {
-                        final_nickname = m.nickname;
-                    }
-
-                    // Der BS-Bot kennt nur "linkedPlayers", und das sind BS-Konten.
-                    for tag in m.linked_players {
-                        if !bs_linked.contains(&tag) {
-                            bs_linked.push(tag);
-                        }
-                    }
-                } else {
-                    error!("BS metadata parse error");
-                    bot_ausfall = true;
-                }
-            }
-            Ok(res) if res.status() == 404 => {
-                // Not in BS club
-            }
-            Ok(res) => {
-                error!("BS metadata fetch failed: {}", res.status());
-                bot_ausfall = true;
-            }
-            Err(e) => {
-                error!("BS metadata request error: {:?}", e);
-                bot_ausfall = true;
-            }
-        }
-    }
+    let BotStand {
+        highest_role: mut final_highest_role,
+        is_admin: mut final_is_admin,
+        bot_ausfall,
+        nickname: final_nickname,
+        coc_linked,
+        cr_linked,
+        bs_linked,
+    } = stand_von_bots(&data, &client, &user_info.id).await;
 
     // Bot-Ausfall: den bisherigen Rang nicht mit NOTINCLAN überschreiben.
     if bot_ausfall {
@@ -454,6 +316,269 @@ async fn anmeldung_abschliessen(
         .finish()
 }
 
+/// Was die Bots (CoC, CR, BS) über einen Discord-Nutzer wissen. Gebraucht bei
+/// der Anmeldung und beim regelmäßigen Nachprüfen der Ränge (`raenge_auffrischen`).
+pub(crate) struct BotStand {
+    pub highest_role: String,
+    pub is_admin: bool,
+    /// Ein Bot hat nicht oder unbrauchbar geantwortet (404 zählt nicht dazu:
+    /// das heißt "kennt den Nutzer nicht").
+    pub bot_ausfall: bool,
+    pub nickname: Option<String>,
+    pub coc_linked: Vec<String>,
+    pub cr_linked: Vec<String>,
+    pub bs_linked: Vec<String>,
+}
+
+pub(crate) async fn stand_von_bots(
+    data: &AppState,
+    client: &reqwest::Client,
+    discord_id: &str,
+) -> BotStand {
+    // Fetch extra metadata from internal APIs
+    let mut final_is_admin = false;
+    let mut final_highest_role = "NOTINCLAN".to_string();
+    // Ein Bot hat nicht oder unbrauchbar geantwortet (404 zählt nicht dazu:
+    // das heißt "kennt den Nutzer nicht").
+    let mut bot_ausfall = false;
+    let mut final_nickname = None;
+    let mut coc_linked = Vec::new();
+    let mut cr_linked = Vec::new();
+    let mut bs_linked = Vec::new();
+
+    // 1. Fetch from CoC Upstream
+    match client
+        .get(format!(
+            "{}/api/users/{}",
+            data.upstream_coc_url, discord_id
+        ))
+        .header("Authorization", format!("Bearer {}", data.coc_api_token))
+        .send()
+        .await
+    {
+        Ok(res) if res.status().is_success() => {
+            if let Ok(m) = res.json::<UserMetadata>().await {
+                final_is_admin = m.admin;
+                final_highest_role = m.highest_role.unwrap_or_else(|| "NOTINCLAN".to_string());
+                final_nickname = m.nickname;
+                coc_linked = m.linked_players;
+                cr_linked = m.linked_cr_players;
+            } else {
+                error!("CoC metadata parse error");
+                bot_ausfall = true;
+            }
+        }
+        Ok(res) if res.status() == 404 => {
+            // Not in CoC clan, handled by default values
+        }
+        Ok(res) => {
+            error!("CoC metadata fetch failed: {}", res.status());
+            bot_ausfall = true;
+        }
+        Err(e) => {
+            error!("CoC metadata request error: {:?}", e);
+            bot_ausfall = true;
+        }
+    }
+
+    // 2. Fetch from CR Upstream
+    match client
+        .get(format!(
+            "{}/api/users/{}",
+            data.upstream_cr_url, discord_id
+        ))
+        .header("Authorization", format!("Bearer {}", data.cr_api_token))
+        .send()
+        .await
+    {
+        Ok(res) if res.status().is_success() => {
+            if let Ok(m) = res.json::<UserMetadata>().await {
+                if m.admin {
+                    final_is_admin = true;
+                }
+
+                let cr_role = m.highest_role.unwrap_or_else(|| "NOTINCLAN".to_string());
+                if get_role_priority(&cr_role) > get_role_priority(&final_highest_role) {
+                    final_highest_role = cr_role;
+                }
+
+                if final_nickname.is_none() {
+                    final_nickname = m.nickname;
+                }
+
+                // In the CR bot, "linkedPlayers" and "linkedCrPlayers" are both CR accounts
+                for tag in m.linked_players {
+                    if !cr_linked.contains(&tag) {
+                        cr_linked.push(tag);
+                    }
+                }
+                for tag in m.linked_cr_players {
+                    if !cr_linked.contains(&tag) {
+                        cr_linked.push(tag);
+                    }
+                }
+            } else {
+                error!("CR metadata parse error");
+                bot_ausfall = true;
+            }
+        }
+        Ok(res) if res.status() == 404 => {
+            // Not in CR clan
+        }
+        Ok(res) => {
+            error!("CR metadata fetch failed: {}", res.status());
+            bot_ausfall = true;
+        }
+        Err(e) => {
+            error!("CR metadata request error: {:?}", e);
+            bot_ausfall = true;
+        }
+    }
+
+    // 3. Fetch from BS Upstream (nur wenn der Bot konfiguriert ist)
+    if let (Some(bs_url), Some(bs_token)) = (&data.upstream_bs_url, &data.bs_api_token) {
+        match client
+            .get(format!("{}/api/users/{}", bs_url, discord_id))
+            .header("Authorization", format!("Bearer {}", bs_token))
+            .send()
+            .await
+        {
+            Ok(res) if res.status().is_success() => {
+                if let Ok(m) = res.json::<UserMetadata>().await {
+                    if m.admin {
+                        final_is_admin = true;
+                    }
+
+                    let bs_role = m.highest_role.unwrap_or_else(|| "NOTINCLAN".to_string());
+                    if get_role_priority(&bs_role) > get_role_priority(&final_highest_role) {
+                        final_highest_role = bs_role;
+                    }
+
+                    if final_nickname.is_none() {
+                        final_nickname = m.nickname;
+                    }
+
+                    // Der BS-Bot kennt nur "linkedPlayers", und das sind BS-Konten.
+                    for tag in m.linked_players {
+                        if !bs_linked.contains(&tag) {
+                            bs_linked.push(tag);
+                        }
+                    }
+                } else {
+                    error!("BS metadata parse error");
+                    bot_ausfall = true;
+                }
+            }
+            Ok(res) if res.status() == 404 => {
+                // Not in BS club
+            }
+            Ok(res) => {
+                error!("BS metadata fetch failed: {}", res.status());
+                bot_ausfall = true;
+            }
+            Err(e) => {
+                error!("BS metadata request error: {:?}", e);
+                bot_ausfall = true;
+            }
+        }
+    }
+
+    BotStand {
+        highest_role: final_highest_role,
+        is_admin: final_is_admin,
+        bot_ausfall,
+        nickname: final_nickname,
+        coc_linked,
+        cr_linked,
+        bs_linked,
+    }
+}
+
+/// Neuer Stand eines schon gespeicherten Nutzers aus dem, was die Bots melden —
+/// dieselben Regeln wie bei der Anmeldung (Bot-Ausfall hält den alten Rang,
+/// Admin heißt ADMIN). `None`, wenn sich nichts ändert.
+fn neuer_rang(
+    stand: &BotStand,
+    alte_rolle: Option<String>,
+    alt_admin: bool,
+) -> Option<(String, bool)> {
+    let (mut rolle, admin) = rang_bei_bot_ausfall(
+        stand.highest_role.clone(),
+        stand.is_admin,
+        stand.bot_ausfall,
+        Some((alte_rolle.clone(), alt_admin)),
+    );
+    if admin {
+        rolle = "ADMIN".to_string();
+    }
+    if alte_rolle.as_deref() == Some(rolle.as_str()) && alt_admin == admin {
+        None
+    } else {
+        Some((rolle, admin))
+    }
+}
+
+/// Ränge mit Rechten (Vize und höher, Website-Admin) regelmäßig bei den Bots
+/// nachprüfen.
+///
+/// Warum: `users` wurde bis 10.12.2026 nur bei der Anmeldung geschrieben, das
+/// Anmeldetoken gilt sieben Tage. Wer in der Zwischenzeit seinen Vize-Rang
+/// oder die Admin-Marke verlor, behielt sie auf der Website bis zur nächsten
+/// Anmeldung — samt `X-Website-Admin` für die Ticket-Verwaltung. Geprüft werden
+/// nur Nutzer mit Rechten; für alle anderen ändert eine Herabstufung nichts,
+/// was sie sehen dürften.
+pub(crate) async fn raenge_auffrischen(data: &AppState) {
+    let zeilen = match sqlx::query_as::<_, (String, Option<String>, bool)>(
+        "SELECT discord_id, highest_role, COALESCE(is_admin, FALSE) FROM users
+         WHERE is_admin OR UPPER(COALESCE(highest_role, '')) IN
+               ('ADMIN', 'LEADER', 'PRESIDENT', 'COLEADER', 'COPRESIDENT')",
+    )
+    .fetch_all(&data.db_pool)
+    .await
+    {
+        Ok(z) => z,
+        Err(e) => {
+            error!("Ränge nachprüfen: Datenbank nicht lesbar: {:?}", e);
+            return;
+        }
+    };
+    let client = match reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            error!("Ränge nachprüfen: kein HTTP-Client: {:?}", e);
+            return;
+        }
+    };
+    for (discord_id, alte_rolle, alt_admin) in zeilen {
+        let stand = stand_von_bots(data, &client, &discord_id).await;
+        let Some((rolle, admin)) = neuer_rang(&stand, alte_rolle.clone(), alt_admin) else {
+            continue;
+        };
+        warn!(
+            "Ränge nachprüfen: {} {} / admin {} → {} / admin {}",
+            discord_id,
+            alte_rolle.as_deref().unwrap_or("-"),
+            alt_admin,
+            rolle,
+            admin
+        );
+        if let Err(e) = sqlx::query(
+            "UPDATE users SET highest_role = $1, is_admin = $2 WHERE discord_id = $3",
+        )
+        .bind(&rolle)
+        .bind(admin)
+        .bind(&discord_id)
+        .execute(&data.db_pool)
+        .await
+        {
+            error!("Ränge nachprüfen: {} nicht gespeichert: {:?}", discord_id, e);
+        }
+    }
+}
+
 /// Rang und Admin-Marke, die bei der Anmeldung gespeichert werden.
 ///
 /// Hat ein Bot nicht geantwortet (Fehler, kein 404 — etwa mitten in seinem
@@ -479,6 +604,52 @@ fn rang_bei_bot_ausfall(
         _ => neue_rolle,
     };
     (rolle, neu_admin || alt_admin)
+}
+
+#[cfg(test)]
+mod nachpruef_tests {
+    use super::{BotStand, neuer_rang};
+
+    fn stand(rolle: &str, admin: bool, ausfall: bool) -> BotStand {
+        BotStand {
+            highest_role: rolle.into(),
+            is_admin: admin,
+            bot_ausfall: ausfall,
+            nickname: None,
+            coc_linked: vec![],
+            cr_linked: vec![],
+            bs_linked: vec![],
+        }
+    }
+
+    #[test]
+    fn entzogener_admin_wird_herabgestuft() {
+        assert_eq!(
+            neuer_rang(&stand("MEMBER", false, false), Some("ADMIN".into()), true),
+            Some(("MEMBER".to_string(), false))
+        );
+    }
+
+    #[test]
+    fn entzogener_vize_wird_herabgestuft() {
+        assert_eq!(
+            neuer_rang(&stand("NOTINCLAN", false, false), Some("COLEADER".into()), false),
+            Some(("NOTINCLAN".to_string(), false))
+        );
+    }
+
+    #[test]
+    fn unveraendert_schreibt_nichts() {
+        assert_eq!(neuer_rang(&stand("COLEADER", false, false), Some("COLEADER".into()), false), None);
+        assert_eq!(neuer_rang(&stand("MEMBER", true, false), Some("ADMIN".into()), true), None);
+    }
+
+    #[test]
+    fn bei_bot_ausfall_bleibt_der_alte_stand() {
+        // Ein Bot im Neustart darf niemanden herabstufen.
+        assert_eq!(neuer_rang(&stand("NOTINCLAN", false, true), Some("ADMIN".into()), true), None);
+        assert_eq!(neuer_rang(&stand("NOTINCLAN", false, true), Some("COLEADER".into()), false), None);
+    }
 }
 
 #[cfg(test)]
@@ -588,6 +759,28 @@ pub async fn logout(data: web::Data<AppState>) -> impl Responder {
     HttpResponse::Ok().cookie(cookie).finish()
 }
 
+/// Die Rolle, mit der eine Anfrage geprüft wird.
+///
+/// Maßgeblich ist die Zeile in `users`, nicht das Token: das trägt den Stand
+/// der Anmeldung bis zu sieben Tage weiter. Fehlt die Zeile (gelöscht, oder die
+/// Datenbank antwortet nicht), galt bis 10.12.2026 die Rolle aus dem Token —
+/// ein Admin, dessen Zeile man zum Entzug löscht, blieb so bis zum Ablauf
+/// Admin. Jetzt heißt "keine Zeile" "keine Rolle" (angemeldet, aber ohne Rang).
+fn rolle_fuer_anfrage(
+    token_rolle: Option<String>,
+    zeile_da: bool,
+    db_rolle: Option<String>,
+    db_admin: bool,
+) -> Option<String> {
+    if !zeile_da {
+        return None;
+    }
+    if db_admin {
+        return Some("ADMIN".to_string());
+    }
+    db_rolle.or(token_rolle)
+}
+
 use actix_web::FromRequest;
 use futures_util::future::LocalBoxFuture;
 use std::future::ready;
@@ -637,6 +830,7 @@ impl FromRequest for AuthenticatedUser {
                     .fetch_one(&data.db_pool)
                     .await;
 
+                    let zeile_da = user_db.is_ok();
                     let (linked_players, linked_cr_players, linked_bs_players, db_role, is_admin) =
                         match user_db {
                             Ok((lp_json, cr_json, bs_json, role, admin)) => (
@@ -650,11 +844,7 @@ impl FromRequest for AuthenticatedUser {
                         };
 
                     let mut claims = c.claims;
-                    if is_admin {
-                        claims.role = Some("ADMIN".to_string());
-                    } else if db_role.is_some() {
-                        claims.role = db_role;
-                    }
+                    claims.role = rolle_fuer_anfrage(claims.role.take(), zeile_da, db_role, is_admin);
 
                     Ok(AuthenticatedUser {
                         claims,
@@ -705,6 +895,7 @@ impl FromRequest for OptionalAuthenticatedUser {
                     .fetch_one(&data.db_pool)
                     .await;
 
+                    let zeile_da = user_db.is_ok();
                     let (linked_players, linked_cr_players, linked_bs_players, db_role, is_admin) =
                         match user_db {
                             Ok((lp_json, cr_json, bs_json, role, admin)) => (
@@ -718,11 +909,7 @@ impl FromRequest for OptionalAuthenticatedUser {
                         };
 
                     let mut claims = c.claims;
-                    if is_admin {
-                        claims.role = Some("ADMIN".to_string());
-                    } else if db_role.is_some() {
-                        claims.role = db_role;
-                    }
+                    claims.role = rolle_fuer_anfrage(claims.role.take(), zeile_da, db_role, is_admin);
 
                     Ok(OptionalAuthenticatedUser {
                         user: Some(AuthenticatedUser {
@@ -1003,7 +1190,31 @@ mod jwt_tests {
 
 #[cfg(test)]
 mod rollen_tests {
-    use super::{get_role_priority, has_required_role};
+    use super::{get_role_priority, has_required_role, rolle_fuer_anfrage};
+
+    #[test]
+    fn ohne_zeile_in_users_gilt_die_rolle_aus_dem_token_nicht() {
+        assert_eq!(rolle_fuer_anfrage(Some("ADMIN".into()), false, None, false), None);
+        assert_eq!(rolle_fuer_anfrage(Some("COLEADER".into()), false, None, false), None);
+    }
+
+    #[test]
+    fn die_zeile_in_users_schlaegt_das_token() {
+        // Herabgestuft seit der Anmeldung: die Datenbank zählt.
+        assert_eq!(
+            rolle_fuer_anfrage(Some("ADMIN".into()), true, Some("MEMBER".into()), false).as_deref(),
+            Some("MEMBER")
+        );
+        assert_eq!(
+            rolle_fuer_anfrage(Some("MEMBER".into()), true, Some("MEMBER".into()), true).as_deref(),
+            Some("ADMIN")
+        );
+        // Zeile da, Rang nie gesetzt: wie bisher der Stand aus dem Token.
+        assert_eq!(
+            rolle_fuer_anfrage(Some("ELDER".into()), true, None, false).as_deref(),
+            Some("ELDER")
+        );
+    }
 
     #[test]
     fn club_raenge_zaehlen_wie_clan_raenge() {
