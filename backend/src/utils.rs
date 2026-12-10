@@ -576,6 +576,54 @@ pub fn filter_clan_data(
 
 /// Enrich clan list entries that are missing badge data by looking up
 /// each clan's Supercell API cache to extract badgeId and resolve it.
+/// Ergaenzt einen Eintrag der Clanliste um Wappen und Mitgliederzahl aus dem
+/// Supercell-Zwischenspeicher. Gibt zurueck, ob sich etwas geaendert hat.
+///
+/// `mitgliederImSpiel` (seit 10.12.2026): Die Startseite zeigte „54/50 · Voll“,
+/// weil sie die Mitgliederliste des Bots zaehlte. Die wird von Hand gepflegt,
+/// fuehrt im CWL-Monat alle in den CWL-Ablegern mit und bemerkt keinen Austritt
+/// (LOST 5 hatte ingame 43). Fuer „Plaetze frei“ zaehlt, was das Spiel sagt.
+fn ergaenze_aus_supercell(
+    obj: &mut serde_json::Map<String, serde_json::Value>,
+    sc_json: &serde_json::Value,
+    game: GameType,
+) -> bool {
+    let mut geaendert = false;
+    if !obj.contains_key("badgeUrls") {
+        // Prefer badgeId -> GitHub URL (clean square images)
+        if let Some(badge_id) = sc_json.get("badgeId").and_then(|v| v.as_i64()) {
+            if let Some(url) = badge_url_from_id(badge_id, game) {
+                obj.insert(
+                    "badgeUrls".to_string(),
+                    serde_json::json!({
+                        "small": &url,
+                        "medium": &url,
+                        "large": &url
+                    }),
+                );
+                geaendert = true;
+            }
+        }
+        // Fallback to badgeUrls from Supercell API
+        else if let Some(badge_urls) = sc_json.get("badgeUrls") {
+            obj.insert("badgeUrls".to_string(), badge_urls.clone());
+            geaendert = true;
+        }
+    }
+    // CoC/CR: `members` ist die Zahl; ein BS-Club traegt dort die Liste
+    // (falls er noch nicht vereinheitlicht im Speicher liegt).
+    let anzahl = match sc_json.get("members") {
+        Some(serde_json::Value::Number(n)) => n.as_u64(),
+        Some(serde_json::Value::Array(a)) => Some(a.len() as u64),
+        _ => None,
+    };
+    if let Some(n) = anzahl {
+        obj.insert("mitgliederImSpiel".to_string(), serde_json::json!(n));
+        geaendert = true;
+    }
+    geaendert
+}
+
 async fn enrich_clan_badges(body: Bytes, pool: &sqlx::PgPool, game: GameType) -> Bytes {
     let mut value: serde_json::Value = match serde_json::from_slice(&body) {
         Ok(v) => v,
@@ -596,11 +644,6 @@ async fn enrich_clan_badges(body: Bytes, pool: &sqlx::PgPool, game: GameType) ->
             None => continue,
         };
 
-        // Skip if already has badge data
-        if obj.contains_key("badgeUrls") {
-            continue;
-        }
-
         // Get clan tag to look up Supercell cache
         let tag = match obj.get("tag").and_then(|t| t.as_str()) {
             Some(t) => t.to_string(),
@@ -617,25 +660,7 @@ async fn enrich_clan_badges(body: Bytes, pool: &sqlx::PgPool, game: GameType) ->
                 .await
         {
             if let Ok(sc_json) = serde_json::from_slice::<serde_json::Value>(&sc_body) {
-                // Prefer badgeId -> GitHub URL (clean square images)
-                if let Some(badge_id) = sc_json.get("badgeId").and_then(|v| v.as_i64()) {
-                    if let Some(url) = badge_url_from_id(badge_id, game) {
-                        obj.insert(
-                            "badgeUrls".to_string(),
-                            serde_json::json!({
-                                "small": &url,
-                                "medium": &url,
-                                "large": &url
-                            }),
-                        );
-                        modified = true;
-                    }
-                }
-                // Fallback to badgeUrls from Supercell API
-                else if let Some(badge_urls) = sc_json.get("badgeUrls") {
-                    obj.insert("badgeUrls".to_string(), badge_urls.clone());
-                    modified = true;
-                }
+                modified |= ergaenze_aus_supercell(obj, &sc_json, game);
             }
         }
     }
@@ -1118,7 +1143,9 @@ pub async fn update_supercell_cache(
 
 #[cfg(test)]
 mod tests {
-    use super::{Abrufbremse, clan_tag_normalisiert, filter_clan_data, ist_geschlossen};
+    use super::{
+        Abrufbremse, clan_tag_normalisiert, ergaenze_aus_supercell, filter_clan_data, ist_geschlossen,
+    };
     use crate::models::GameType;
     use bytes::Bytes;
 
@@ -1187,5 +1214,40 @@ mod tests {
         assert!(!b.darf(119));
         // lange Pause dazwischen
         assert!(b.darf(10_000));
+    }
+
+    #[test]
+    fn clanliste_bekommt_mitgliederzahl_aus_dem_spiel() {
+        // LOST 5 am 10.12.2026: Bot-Liste 54, ingame 43
+        let mut obj = serde_json::json!({"tag": "#2QC0QQPQ2", "nameDB": "LOST 5"})
+            .as_object()
+            .unwrap()
+            .clone();
+        let sc = serde_json::json!({"members": 43, "badgeUrls": {"small": "s"}});
+        assert!(ergaenze_aus_supercell(&mut obj, &sc, GameType::ClashOfClans));
+        assert_eq!(obj["mitgliederImSpiel"], 43);
+        assert_eq!(obj["badgeUrls"]["small"], "s");
+    }
+
+    #[test]
+    fn mitgliederzahl_auch_wenn_wappen_schon_da_und_bei_bs_liste() {
+        let mut obj = serde_json::json!({"tag": "#X", "badgeUrls": {"small": "alt"}})
+            .as_object()
+            .unwrap()
+            .clone();
+        let sc = serde_json::json!({"members": [{"tag": "#A"}, {"tag": "#B"}], "badgeUrls": {"small": "neu"}});
+        assert!(ergaenze_aus_supercell(&mut obj, &sc, GameType::BrawlStars));
+        assert_eq!(obj["mitgliederImSpiel"], 2);
+        assert_eq!(obj["badgeUrls"]["small"], "alt", "vorhandenes Wappen bleibt");
+    }
+
+    #[test]
+    fn ohne_zahl_im_speicher_kein_feld() {
+        let mut obj = serde_json::json!({"tag": "#X", "badgeUrls": {}})
+            .as_object()
+            .unwrap()
+            .clone();
+        assert!(!ergaenze_aus_supercell(&mut obj, &serde_json::json!({}), GameType::ClashOfClans));
+        assert!(!obj.contains_key("mitgliederImSpiel"));
     }
 }
