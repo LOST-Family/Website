@@ -37,13 +37,81 @@ pub const TOT: &str = "http://127.0.0.1:9";
 
 static SUPERCELL_UMLEITEN: Once = Once::new();
 
+/// Discord für alle Tests: ein Prozess-weiter Dienst auf eigenem Thread (die
+/// Laufzeit eines einzelnen Tests endet mit ihm). `GET /users/@me` antwortet je
+/// Zugangstoken mit dem hinterlegten Nutzer, sonst 401.
+pub struct DiscordAttrappe {
+    pub url: String,
+    nutzer: Arc<Mutex<HashMap<String, String>>>,
+}
+
+impl DiscordAttrappe {
+    /// Nutzer zu einem Zugangstoken hinterlegen.
+    pub fn nutzer(&self, zugang: &str, json: &Value) {
+        self.nutzer.lock().unwrap().insert(zugang.to_string(), json.to_string());
+    }
+}
+
+pub fn discord() -> &'static DiscordAttrappe {
+    static D: std::sync::OnceLock<DiscordAttrappe> = std::sync::OnceLock::new();
+    D.get_or_init(|| {
+        let lauscher = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        lauscher.set_nonblocking(true).unwrap();
+        let url = format!("http://{}", lauscher.local_addr().unwrap());
+        let nutzer: Arc<Mutex<HashMap<String, String>>> = Arc::default();
+        let tabelle = nutzer.clone();
+        std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+            rt.block_on(async move {
+                let lauscher = TcpListener::from_std(lauscher).unwrap();
+                loop {
+                    let Ok((mut s, _)) = lauscher.accept().await else { continue };
+                    let tabelle = tabelle.clone();
+                    tokio::spawn(async move {
+                        let mut puffer = Vec::new();
+                        let mut stueck = [0u8; 4096];
+                        while !puffer.windows(4).any(|w| w == b"\r\n\r\n") {
+                            let n = s.read(&mut stueck).await.unwrap_or(0);
+                            if n == 0 { return; }
+                            puffer.extend_from_slice(&stueck[..n]);
+                        }
+                        let kopf = String::from_utf8_lossy(&puffer).to_string();
+                        let zugang = kopf
+                            .split("\r\n")
+                            .filter_map(|z| z.split_once(':'))
+                            .find(|(k, _)| k.trim().eq_ignore_ascii_case("authorization"))
+                            .and_then(|(_, v)| v.trim().strip_prefix("Bearer ").map(str::to_string))
+                            .unwrap_or_default();
+                        let treffer = kopf.starts_with("GET /users/@me ")
+                            .then(|| tabelle.lock().unwrap().get(&zugang).cloned())
+                            .flatten();
+                        let (status, rumpf) = match treffer {
+                            Some(j) => (200, j),
+                            None => (401, r#"{"message":"401: Unauthorized"}"#.to_string()),
+                        };
+                        let a = format!(
+                            "HTTP/1.1 {status} Probe\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{rumpf}",
+                            rumpf.len()
+                        );
+                        let _ = s.write_all(a.as_bytes()).await;
+                        let _ = s.shutdown().await;
+                    });
+                }
+            });
+        });
+        DiscordAttrappe { url, nutzer }
+    })
+}
+
 /// Die Supercell-Adressen stehen in einem `OnceLock` aus der Umgebung. Vor dem
 /// ersten Abruf auf den toten Port biegen, damit kein Test je die echte API
 /// anfragt (und das gemeinsame Kontingent des LOST Managers anknabbert).
 pub fn supercell_abklemmen() {
     SUPERCELL_UMLEITEN.call_once(|| {
         // SAFETY: einmalig, bevor irgendein Test die Variablen liest.
+        let discord_url = discord().url.clone();
         unsafe {
+            std::env::set_var("DISCORD_API_BASE_URL", discord_url);
             std::env::set_var("COC_API_BASE_URL", TOT);
             std::env::set_var("CR_API_BASE_URL", TOT);
             std::env::set_var("BS_API_BASE_URL", TOT);
@@ -53,6 +121,11 @@ pub fn supercell_abklemmen() {
         crate::utils::get_supercell_api_url(crate::models::GameType::ClashOfClans),
         TOT,
         "Supercell-Adresse wurde schon vorher gelesen — Tests würden die echte API rufen"
+    );
+    assert_eq!(
+        crate::auth::discord_api(),
+        discord().url,
+        "Discord-Adresse wurde schon vorher gelesen — Tests würden Discord rufen"
     );
 }
 
@@ -224,6 +297,8 @@ pub struct Aufbau {
     pub ticket_bot: Option<String>,
     pub geschlossene: Vec<String>,
     pub log_webhook: Option<String>,
+    /// OAuth-Token-Endpunkt (Code gegen Zugangstoken)
+    pub oauth_token: String,
 }
 
 impl Aufbau {
@@ -237,6 +312,7 @@ impl Aufbau {
             ticket_bot: None,
             geschlossene: vec![],
             log_webhook: None,
+            oauth_token: format!("{TOT}/token"),
         }
     }
 
@@ -244,7 +320,7 @@ impl Aufbau {
         let oauth_client = BasicClient::new(ClientId::new("probe".into()))
             .set_client_secret(ClientSecret::new("probe".into()))
             .set_auth_uri(AuthUrl::new("https://discord.com/api/oauth2/authorize".into()).unwrap())
-            .set_token_uri(TokenUrl::new(format!("{TOT}/token")).unwrap())
+            .set_token_uri(TokenUrl::new(self.oauth_token.clone()).unwrap())
             .set_redirect_uri(RedirectUrl::new(format!("{TOT}/auth/discord/callback")).unwrap());
         web::Data::new(AppState {
             client: oauth2::reqwest::Client::new(),

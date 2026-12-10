@@ -145,6 +145,15 @@ pub async fn discord_callback(
     antwort
 }
 
+/// Basisadresse der Discord-API. Nur für die Tests umbiegbar
+/// (`DISCORD_API_BASE_URL`), damit der ganze Anmeldeweg ohne Discord prüfbar ist.
+pub(crate) fn discord_api() -> &'static str {
+    static ADRESSE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    ADRESSE.get_or_init(|| {
+        std::env::var("DISCORD_API_BASE_URL").unwrap_or_else(|_| "https://discord.com/api".to_string())
+    })
+}
+
 async fn anmeldung_abschliessen(
     data: web::Data<AppState>,
     query: web::Query<AuthRequest>,
@@ -167,7 +176,7 @@ async fn anmeldung_abschliessen(
 
     let client = reqwest::Client::new();
     let user_info: DiscordUser = match client
-        .get("https://discord.com/api/users/@me")
+        .get(format!("{}/users/@me", discord_api()))
         .header(
             "Authorization",
             format!("Bearer {}", token.access_token().secret()),
