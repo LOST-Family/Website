@@ -223,6 +223,7 @@ pub struct Aufbau {
     pub bs_bot: Option<String>,
     pub ticket_bot: Option<String>,
     pub geschlossene: Vec<String>,
+    pub log_webhook: Option<String>,
 }
 
 impl Aufbau {
@@ -235,6 +236,7 @@ impl Aufbau {
             bs_bot: Some(TOT.into()),
             ticket_bot: None,
             geschlossene: vec![],
+            log_webhook: None,
         }
     }
 
@@ -267,7 +269,7 @@ impl Aufbau {
             jwt_secret: GEHEIMNIS.into(),
             frontend_url: "https://lost-family.example".into(),
             background_refresh_interval: 10,
-            log_webhook: None,
+            log_webhook: self.log_webhook.clone(),
         })
     }
 }
