@@ -24,6 +24,7 @@ macro_rules! db_oder_raus {
 
 mod anmeldung;
 mod fehlerpfade;
+mod konten;
 mod filter;
 mod rechte;
 mod schreibweg;
