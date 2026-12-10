@@ -83,6 +83,11 @@ pub async fn get_coc_clan_listening_events(
     tag: web::Path<String>,
     user: AuthenticatedUser,
 ) -> impl Responder {
+    // Geschlossene Clans auch hier: die Route geht am Zwischenspeicher und
+    // damit an der Prüfung in `forward_request_with_filter` vorbei.
+    if let Some(aus) = crate::utils::gesperrter_clan(&data.geschlossene_clans, &tag) {
+        return aus;
+    }
     if !has_required_role(user.claims.role.as_deref(), "COLEADER") {
         return HttpResponse::Forbidden().json(ErrorResponse {
             error: "Access denied: Requires COLEADER or higher role".into(),
