@@ -648,6 +648,33 @@ async fn enrich_clan_badges(body: Bytes, pool: &sqlx::PgPool, game: GameType) ->
     body
 }
 
+/// Steht eines der eigenen Konten in dieser Mitgliederliste? Ausgewertet wird
+/// nur die Liste selbst (oberste Ebene oder `members`), nicht verschachtelte
+/// `clans` — dort können fremde Clans mit drinstehen.
+pub(crate) fn konto_in_liste(body: &[u8], eigene: &[String]) -> bool {
+    if eigene.is_empty() {
+        return false;
+    }
+    let Ok(wert) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return false;
+    };
+    let liste = match &wert {
+        serde_json::Value::Array(a) => a,
+        serde_json::Value::Object(o) => match o.get("members").and_then(|m| m.as_array()) {
+            Some(a) => a,
+            None => return false,
+        },
+        _ => return false,
+    };
+    let norm = |t: &str| t.trim().trim_start_matches('#').to_uppercase();
+    let eigene: Vec<String> = eigene.iter().map(|t| norm(t)).filter(|t| !t.is_empty()).collect();
+    liste.iter().any(|m| {
+        m.get("tag")
+            .and_then(|t| t.as_str())
+            .is_some_and(|t| eigene.contains(&norm(t)))
+    })
+}
+
 // Function to filter out specific fields from member data
 pub fn filter_member_data(
     body: Bytes,
@@ -1024,12 +1051,15 @@ pub async fn forward_request_with_filter(
                 // Enrich clan list with badge data from Supercell API cache
                 body = enrich_clan_badges(body, &data.db_pool, game).await;
             } else if is_member_path {
-                body = filter_member_data(
-                    body,
-                    exempt_tags,
-                    user_role,
-                    crate::auth::has_required_role(user_role, "MEMBER"),
-                );
+                // Kickpunkt-Zusammenfassungen nur für Vize+ oder wer selbst mit
+                // einem Konto in genau dieser Liste steht — dieselbe Regel wie in
+                // `get_clan_members_impl` und bei den Spieler-Kickpunkten. Bis
+                // 10.12.2026 stand hier "jedes Mitglied irgendeines Clans", womit
+                // über /members-lite die Kickpunkte jedes Clans offenlagen.
+                let gleicher_clan = crate::auth::has_required_role(user_role, "COLEADER")
+                    || (crate::auth::has_required_role(user_role, "MEMBER")
+                        && konto_in_liste(&body, exempt_tags));
+                body = filter_member_data(body, exempt_tags, user_role, gleicher_clan);
             }
 
             let status = StatusCode::from_u16(status as u16).unwrap_or(StatusCode::OK);
@@ -1118,7 +1148,10 @@ pub async fn update_supercell_cache(
 
 #[cfg(test)]
 mod tests {
-    use super::{Abrufbremse, clan_tag_normalisiert, filter_clan_data, ist_geschlossen};
+    use super::{
+        Abrufbremse, clan_tag_normalisiert, filter_clan_data, filter_member_data, ist_geschlossen,
+        konto_in_liste,
+    };
     use crate::models::GameType;
     use bytes::Bytes;
 
@@ -1169,6 +1202,50 @@ mod tests {
         );
         let wert: serde_json::Value = serde_json::from_slice(&raus).unwrap();
         assert_eq!(wert.as_array().unwrap().len(), 2);
+    }
+
+    const LISTE: &[u8] = br##"[{"tag":"#AAA","totalKickpoints":3,"activeKickpoints":[{"amount":2}],"userId":"1"},{"tag":"#BBB","totalKickpoints":1,"activeKickpoints":[]}]"##;
+
+    #[test]
+    fn eigenes_konto_in_der_liste_wird_erkannt() {
+        assert!(konto_in_liste(LISTE, &["#aaa".to_string()]));
+        assert!(konto_in_liste(LISTE, &["BBB".to_string()]));
+        assert!(!konto_in_liste(LISTE, &["#CCC".to_string()]));
+        assert!(!konto_in_liste(LISTE, &[]));
+        // Verpackt unter "members" zählt, unter "clans" nicht (fremde Clans).
+        let verpackt = br##"{"members":[{"tag":"#AAA"}]}"##;
+        assert!(konto_in_liste(verpackt, &["#AAA".to_string()]));
+        let fremd = br##"{"clans":[{"members":[{"tag":"#AAA"}]}]}"##;
+        assert!(!konto_in_liste(fremd, &["#AAA".to_string()]));
+        assert!(!konto_in_liste(b"kein json", &["#AAA".to_string()]));
+    }
+
+    #[test]
+    fn mitglied_eines_anderen_clans_sieht_keine_kickpunkte() {
+        // So rechnet forward_request_with_filter: Mitglied, aber kein Konto in der Liste.
+        let eigene = vec!["#ZZZ".to_string()];
+        let gleicher_clan = konto_in_liste(LISTE, &eigene);
+        assert!(!gleicher_clan);
+        let raus = filter_member_data(Bytes::from_static(LISTE), &eigene, Some("MEMBER"), gleicher_clan);
+        let wert: serde_json::Value = serde_json::from_slice(&raus).unwrap();
+        for m in wert.as_array().unwrap() {
+            assert!(m.get("totalKickpoints").is_none(), "{m}");
+            assert!(m.get("activeKickpointsSum").is_none(), "{m}");
+            assert!(m.get("userId").is_none(), "{m}");
+        }
+    }
+
+    #[test]
+    fn mitglied_desselben_clans_sieht_die_zusammenfassung() {
+        let eigene = vec!["#BBB".to_string()];
+        let gleicher_clan = konto_in_liste(LISTE, &eigene);
+        assert!(gleicher_clan);
+        let raus = filter_member_data(Bytes::from_static(LISTE), &eigene, Some("MEMBER"), gleicher_clan);
+        let wert: serde_json::Value = serde_json::from_slice(&raus).unwrap();
+        let aaa = &wert.as_array().unwrap()[0];
+        assert_eq!(aaa["activeKickpointsSum"], 2);
+        assert!(aaa.get("activeKickpoints").is_none());
+        assert!(aaa.get("userId").is_none());
     }
 
     #[test]

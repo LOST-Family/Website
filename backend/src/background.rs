@@ -69,6 +69,20 @@ pub fn spawn_background_task(data: AppState) {
         });
     }
 
+    // 3c. Ränge mit Rechten bei den Bots nachprüfen (siehe auth::raenge_auffrischen).
+    // Versetzt, damit es nicht mit dem Clan-Abgleich zusammenfällt.
+    let raenge_data = data.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(45)).await;
+        let mut ticker = interval(Duration::from_secs(
+            raenge_data.background_refresh_interval.max(1) * 60,
+        ));
+        loop {
+            ticker.tick().await;
+            crate::auth::raenge_auffrischen(&raenge_data).await;
+        }
+    });
+
     // 4. Task for Side Clans CWL Refresh (Every 1 hour)
     let side_clans_data = data.clone();
     tokio::spawn(async move {

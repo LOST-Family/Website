@@ -1284,12 +1284,25 @@ async fn get_player_kickpoints_details_impl(
 // USER/PROFILE HANDLERS
 // ============================================================================
 
+/// Eine Discord-ID (Snowflake) besteht nur aus Ziffern. Die ID aus der Adresse
+/// geht ungeprüft in die Adresse an die Bots (`/api/users/{id}`); `web::Path`
+/// dekodiert dabei auch `%2F` und `%3F`, womit `../` oder eine angehängte Query
+/// beim Bot ankämen. Deshalb vorher hart auf Ziffern prüfen.
+fn ist_discord_id(id: &str) -> bool {
+    (1..=20).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit())
+}
+
 // Get User
 pub async fn get_user(
     data: web::Data<AppState>,
     user_id: web::Path<String>,
     opt_user: OptionalAuthenticatedUser,
 ) -> impl Responder {
+    if !ist_discord_id(&user_id) {
+        return HttpResponse::BadRequest().json(ErrorResponse {
+            error: "Ungültige Discord-ID".into(),
+        });
+    }
     let is_self = opt_user
         .user
         .as_ref()
@@ -1684,6 +1697,11 @@ pub async fn get_user_player_accounts(
     }
 
     let uid = user_id.into_inner();
+    if !ist_discord_id(&uid) {
+        return HttpResponse::BadRequest().json(ErrorResponse {
+            error: "Ungültige Discord-ID".into(),
+        });
+    }
 
     // Try local DB first
     let user_db = sqlx::query_as::<_, (String, String, String)>(
@@ -1944,5 +1962,22 @@ pub async fn get_side_clans(data: web::Data<AppState>) -> impl Responder {
             error!("Database error fetching side clans: {:?}", e);
             HttpResponse::InternalServerError().finish()
         }
+    }
+}
+
+#[cfg(test)]
+mod discord_id_tests {
+    use super::ist_discord_id;
+
+    #[test]
+    fn nur_ziffern_sind_eine_discord_id() {
+        assert!(ist_discord_id("733857906117574717"));
+        assert!(ist_discord_id("1"));
+        assert!(!ist_discord_id(""));
+        assert!(!ist_discord_id("../clans/%23ABC/members"));
+        assert!(!ist_discord_id("123?admin=1"));
+        assert!(!ist_discord_id("123/../.."));
+        assert!(!ist_discord_id("١٢٣")); // keine Unicode-Ziffern
+        assert!(!ist_discord_id(&"9".repeat(21)));
     }
 }
