@@ -803,12 +803,20 @@ pub fn filter_member_data(
     body
 }
 
-// Update upstream cache (bot server)
-pub async fn update_upstream_cache(
-    data: &AppState,
-    game: GameType,
-    url_path: &str,
-) -> Result<Bytes, String> {
+/// Was ein Bot auf eine Leseanfrage geantwortet hat.
+pub enum BotAntwort {
+    /// 200. Der Körper (bei Brawl Stars schon in Clan-Sprache), auch im
+    /// Zwischenspeicher abgelegt.
+    Da(Bytes),
+    /// 404: der Bot kennt es nicht (mehr). Bei `/api/users/{id}` heißt das
+    /// „keine verknüpften Konten“ — eine Antwort, kein Ausfall.
+    Unbekannt,
+    /// Alles andere: nicht erreichbar, 5xx, 401 …
+    Fehler(String),
+}
+
+/// Einen Bot frisch fragen und eine 200 im Zwischenspeicher ablegen.
+pub async fn frage_bot(data: &AppState, game: GameType, url_path: &str) -> BotAntwort {
     let prefix = get_cache_prefix(game);
     let upstream_url = get_upstream_url(data, game);
     let token = get_upstream_token(data, game);
@@ -823,7 +831,10 @@ pub async fn update_upstream_cache(
     {
         Ok(res) => {
             let status = res.status().as_u16();
-            let mut body = res.bytes().await.map_err(|e| e.to_string())?;
+            let mut body = match res.bytes().await {
+                Ok(b) => b,
+                Err(e) => return BotAntwort::Fehler(e.to_string()),
+            };
 
             // Die Antwort des BS-Bots auf die Clan-Sprache umschreiben, bevor sie in
             // den Cache geht. Ab hier sieht der Rest der Website ueberall dasselbe.
@@ -859,15 +870,58 @@ pub async fn update_upstream_cache(
                 .execute(&data.db_pool)
                 .await;
 
-                Ok(body)
+                BotAntwort::Da(body)
             } else {
                 let err_msg = format!("Upstream {} returned status {}", full_url, status);
                 eprintln!("Background Refresh: {}", err_msg);
-                Err(err_msg)
+                if status == 404 {
+                    BotAntwort::Unbekannt
+                } else {
+                    BotAntwort::Fehler(err_msg)
+                }
             }
         }
-        Err(e) => Err(e.to_string()),
+        Err(e) => BotAntwort::Fehler(e.to_string()),
     }
+}
+
+// Update upstream cache (bot server)
+pub async fn update_upstream_cache(
+    data: &AppState,
+    game: GameType,
+    url_path: &str,
+) -> Result<Bytes, String> {
+    match frage_bot(data, game, url_path).await {
+        BotAntwort::Da(body) => Ok(body),
+        BotAntwort::Unbekannt => Err(format!("Upstream {} returned status 404", url_path)),
+        BotAntwort::Fehler(e) => Err(e),
+    }
+}
+
+/// Nutzerdaten eines Bots (`/api/users/{id}`), frisch und gebremst.
+///
+/// Anders als `get_cached_or_update_upstream_cache` gibt es hier keinen
+/// Rückfall auf den alten Stand, wenn der Bot 404 sagt: das heißt bei den Bots
+/// „keine verknüpften Konten mehr“. Der alte Eintrag wird dann gelöscht —
+/// sonst schrieb `/api/me/accounts` entknüpfte Konten aus dem Speicher zurück
+/// nach `users`, und mit ihnen die Sicht auf deren Kickpunkte und Discord-Bezug.
+pub async fn nutzer_vom_bot(data: &AppState, game: GameType, discord_id: &str) -> BotAntwort {
+    let url_path = format!("/api/users/{}", discord_id);
+    let jetzt = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    if !UPSTREAM_BREMSE.darf(jetzt) {
+        return BotAntwort::Fehler("Abrufbremse".into());
+    }
+    let antwort = frage_bot(data, game, &url_path).await;
+    if let BotAntwort::Unbekannt = antwort {
+        let _ = sqlx::query("DELETE FROM cache WHERE key = $1")
+            .bind(format!("{}:upstream:{}", get_cache_prefix(game), url_path))
+            .execute(&data.db_pool)
+            .await;
+    }
+    antwort
 }
 
 pub async fn get_cached_or_update_supercell_cache(
