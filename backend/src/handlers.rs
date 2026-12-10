@@ -1,7 +1,7 @@
 use crate::auth::{AuthenticatedUser, OptionalAuthenticatedUser, has_required_role};
 use crate::models::{AppState, ErrorResponse, GameType};
 use crate::utils::{
-    encode_tag, filter_member_data, forward_request, forward_request_with_filter,
+    BotAntwort, encode_tag, nutzer_vom_bot, filter_member_data, forward_request, forward_request_with_filter,
     get_cached_or_update_supercell_cache, get_cached_or_update_upstream_cache,
     update_upstream_cache,
 };
@@ -83,6 +83,11 @@ pub async fn get_coc_clan_listening_events(
     tag: web::Path<String>,
     user: AuthenticatedUser,
 ) -> impl Responder {
+    // Geschlossene Clans auch hier: die Route geht am Zwischenspeicher und
+    // damit an der Prüfung in `forward_request_with_filter` vorbei.
+    if let Some(aus) = crate::utils::gesperrter_clan(&data.geschlossene_clans, &tag) {
+        return aus;
+    }
     if !has_required_role(user.claims.role.as_deref(), "COLEADER") {
         return HttpResponse::Forbidden().json(ErrorResponse {
             error: "Access denied: Requires COLEADER or higher role".into(),
@@ -1324,11 +1329,12 @@ pub async fn get_user(
 
     let url_path = format!("/api/users/{}", user_id);
 
-    // Alle Bots auffrischen, die es gibt
-    let _ = update_upstream_cache(&data, GameType::ClashOfClans, &url_path).await;
-    let _ = update_upstream_cache(&data, GameType::ClashRoyale, &url_path).await;
+    // Alle Bots auffrischen, die es gibt. Sagt einer 404 (keine Konten mehr),
+    // fliegt sein alter Eintrag aus dem Speicher, statt unten weiter zu zählen.
+    let _ = nutzer_vom_bot(&data, GameType::ClashOfClans, &user_id).await;
+    let _ = nutzer_vom_bot(&data, GameType::ClashRoyale, &user_id).await;
     if data.upstream_bs_url.is_some() {
-        let _ = update_upstream_cache(&data, GameType::BrawlStars, &url_path).await;
+        let _ = nutzer_vom_bot(&data, GameType::BrawlStars, &user_id).await;
     }
 
     // Reihenfolge ist Absicht: CoC ist die Grundlage, die anderen ergaenzen sie.
@@ -1538,17 +1544,23 @@ async fn sync_user_accounts(
     let mut bs_players = current_bs;
     let mut modified = false;
 
-    let url_path = format!("/api/users/{}", discord_id);
-
-    // 1. Fetch from Upstreams (TTL 0 to force refresh)
-    let coc_bot_res =
-        get_cached_or_update_upstream_cache(data, GameType::ClashOfClans, &url_path, 0).await;
-    let cr_bot_res =
-        get_cached_or_update_upstream_cache(data, GameType::ClashRoyale, &url_path, 0).await;
+    // 1. Frisch von den Bots. Ein 404 heißt dort „keine verknüpften Konten“
+    // und zählt als Antwort (leere Listen); nur ein Ausfall lässt den
+    // bisherigen Stand stehen. Früher kam bei 404 der alte Speicherstand
+    // zurück und schrieb gerade entknüpfte Konten wieder nach `users`.
+    let als_json = |a: BotAntwort| -> Result<serde_json::Value, ()> {
+        match a {
+            BotAntwort::Da(body) => serde_json::from_slice(&body).map_err(|_| ()),
+            BotAntwort::Unbekannt => Ok(serde_json::json!({})),
+            BotAntwort::Fehler(_) => Err(()),
+        }
+    };
+    let coc_bot_res = als_json(nutzer_vom_bot(data, GameType::ClashOfClans, discord_id).await);
+    let cr_bot_res = als_json(nutzer_vom_bot(data, GameType::ClashRoyale, discord_id).await);
     let bs_bot_res = if data.upstream_bs_url.is_some() {
-        get_cached_or_update_upstream_cache(data, GameType::BrawlStars, &url_path, 0).await
+        als_json(nutzer_vom_bot(data, GameType::BrawlStars, discord_id).await)
     } else {
-        Err("Brawl Stars nicht konfiguriert".to_string())
+        Err(())
     };
 
     /// Liest die Tags aus einem Feld der Bot-Antwort.
@@ -1567,9 +1579,7 @@ async fn sync_user_accounts(
     let mut bot_a_cr = Vec::new();
     let mut bot_a_success = false;
 
-    if let Ok(body) = coc_bot_res
-        && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&body)
-    {
+    if let Ok(json) = coc_bot_res {
         bot_a_coc = tags_aus(&json, "linkedPlayers");
         bot_a_cr = tags_aus(&json, "linkedCrPlayers");
         bot_a_success = true;
@@ -1578,9 +1588,7 @@ async fn sync_user_accounts(
     let mut bot_b_cr = Vec::new();
     let mut bot_b_success = false;
 
-    if let Ok(body) = cr_bot_res
-        && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&body)
-    {
+    if let Ok(json) = cr_bot_res {
         // CR bot: both fields are typically CR players
         let mut tags = tags_aus(&json, "linkedPlayers");
         tags.extend(tags_aus(&json, "linkedCrPlayers"));
@@ -1635,9 +1643,7 @@ async fn sync_user_accounts(
     // 4. Brawl Stars: hier gibt es nur einen Bot, der davon weiss — er ist
     // damit alleinige Wahrheit. Antwortet er nicht, bleibt der letzte Stand
     // stehen, statt die Verknuepfungen zu loeschen.
-    if let Ok(body) = bs_bot_res
-        && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&body)
-    {
+    if let Ok(json) = bs_bot_res {
         let mut bot_bs = tags_aus(&json, "linkedPlayers");
         bot_bs.sort();
 

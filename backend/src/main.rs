@@ -11,6 +11,8 @@ mod manage;
 mod models;
 mod tickets;
 mod utils;
+#[cfg(test)]
+mod webtests;
 
 use auth::*;
 use background::spawn_background_task;
@@ -134,120 +136,12 @@ async fn main() -> std::io::Result<()> {
         .await
         .expect("Failed to connect to pool");
 
-    // Create cache table if not exists
-    sqlx::query(
-        "CREATE TABLE IF NOT EXISTS cache (
-            key TEXT PRIMARY KEY,
-            body BYTEA NOT NULL,
-            status INTEGER NOT NULL,
-            updated_at BIGINT NOT NULL
-        )",
-    )
-    .execute(&pool)
-    .await
-    .expect("Failed to run migrations (cache)");
-
-    // Create users table if not exists
-    sqlx::query(
-        "CREATE TABLE IF NOT EXISTS users (
-            id SERIAL PRIMARY KEY,
-            discord_id TEXT UNIQUE NOT NULL,
-            username TEXT NOT NULL,
-            global_name TEXT,
-            nickname TEXT,
-            avatar TEXT,
-            highest_role TEXT,
-            is_admin BOOLEAN DEFAULT FALSE,
-            linked_players TEXT,
-            linked_cr_players TEXT DEFAULT '[]',
-            updated_at BIGINT NOT NULL
-        )",
-    )
-    .execute(&pool)
-    .await
-    .expect("Failed to run migrations (users)");
-
-    // Add linked_cr_players column if it doesn't exist (for existing databases)
-    let _ = sqlx::query(
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS linked_cr_players TEXT DEFAULT '[]'",
-    )
-    .execute(&pool)
-    .await;
-
-    // Dasselbe fuer Brawl Stars
-    let _ = sqlx::query(
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS linked_bs_players TEXT DEFAULT '[]'",
-    )
-    .execute(&pool)
-    .await;
-
-    // Create latency_measurements table if not exists
-    sqlx::query(
-        "CREATE TABLE IF NOT EXISTS latency_measurements (
-            id SERIAL PRIMARY KEY,
-            api_name TEXT NOT NULL,
-            latency_ms INTEGER NOT NULL,
-            timestamp BIGINT NOT NULL
-        )",
-    )
-    .execute(&pool)
-    .await
-    .expect("Failed to run migrations (latency)");
+    tabellen_anlegen(&pool).await;
 
     // Reset only Website uptime on startup (User request)
     let _ = sqlx::query("DELETE FROM latency_measurements WHERE api_name = 'website'")
         .execute(&pool)
         .await;
-
-    // Create side_clans table
-    sqlx::query(
-        "CREATE TABLE IF NOT EXISTS side_clans (
-            clan_tag TEXT PRIMARY KEY,
-            name TEXT NOT NULL,
-            belongs_to TEXT,
-            display_index INTEGER DEFAULT 0,
-            badge_url TEXT
-        )",
-    )
-    .execute(&pool)
-    .await
-    .expect("Failed to run migrations (side_clans)");
-
-    // Add display_index column if it doesn't exist (for existing databases)
-    let _ = sqlx::query(
-        "ALTER TABLE side_clans ADD COLUMN IF NOT EXISTS display_index INTEGER DEFAULT 0",
-    )
-    .execute(&pool)
-    .await;
-
-    // Add badge_url column if it doesn't exist (for existing databases)
-    let _ = sqlx::query("ALTER TABLE side_clans ADD COLUMN IF NOT EXISTS badge_url TEXT")
-        .execute(&pool)
-        .await;
-
-    // Create side_clans_cwl_stats table
-    sqlx::query(
-        "CREATE TABLE IF NOT EXISTS side_clans_cwl_stats (
-            clan_tag TEXT NOT NULL,
-            season TEXT NOT NULL,
-            league_id INTEGER,
-            league_name TEXT,
-            league_badge_url TEXT,
-            rank INTEGER,
-            PRIMARY KEY (clan_tag, season),
-            FOREIGN KEY (clan_tag) REFERENCES side_clans(clan_tag) ON DELETE CASCADE
-        )",
-    )
-    .execute(&pool)
-    .await
-    .expect("Failed to run migrations (side_clans_cwl_stats)");
-
-    // Migration for existing table
-    let _ = sqlx::query(
-        "ALTER TABLE side_clans_cwl_stats ADD COLUMN IF NOT EXISTS league_badge_url TEXT",
-    )
-    .execute(&pool)
-    .await;
 
     // Seed side clans (Including Main Clans, Excluding Independent Clans)
     // Removed hardcoded seed as it is now synchronized dynamically in the background task.
@@ -323,162 +217,283 @@ async fn main() -> std::io::Result<()> {
             .wrap(cors)
             .wrap(Logger::default())
             .app_data(web::Data::new(app_state.clone()))
-            .route("/auth/discord/login", web::get().to(discord_login))
-            .route("/auth/discord/callback", web::get().to(discord_callback))
-            .route("/auth/me", web::get().to(get_me))
-            .route("/auth/logout", web::post().to(logout))
-            // Der Schreibweg. Eine Route für alle Spiele und alle Aktionen —
-            // siehe manage.rs, warum das Absicht ist.
-            .route(
-                "/api/{spiel}/manage/{aktion:.*}",
-                web::post().to(manage_weiterleitung),
-            )
-            .route("/api/me/accounts", web::get().to(get_my_player_accounts))
-            .route("/api/users/{id}", web::get().to(get_user))
-            .route(
-                "/api/users/{id}/accounts",
-                web::get().to(get_user_player_accounts),
-            )
-            // CoC Routes
-            .route("/api/coc/clans", web::get().to(get_coc_clans))
-            .route("/api/coc/clans/{tag}", web::get().to(get_coc_clan_info))
-            .route(
-                "/api/coc/clans/{tag}/config",
-                web::get().to(get_coc_clan_config),
-            )
-            .route(
-                "/api/coc/clans/{tag}/members",
-                web::get().to(get_coc_clan_members),
-            )
-            .route(
-                "/api/coc/clans/{tag}/members-lite",
-                web::get().to(get_coc_clan_members_lite),
-            )
-            .route(
-                "/api/coc/clans/{tag}/kickpoint-reasons",
-                web::get().to(get_coc_clan_kickpoint_reasons),
-            )
-            .route(
-                "/api/coc/clans/{tag}/listeningevents",
-                web::get().to(get_coc_clan_listening_events),
-            )
-            .route(
-                "/api/coc/clans/{tag}/war-members",
-                web::get().to(get_coc_clan_war_members),
-            )
-            .route(
-                "/api/coc/clans/{tag}/raid-members",
-                web::get().to(get_coc_raid_members),
-            )
-            .route(
-                "/api/coc/clans/{tag}/cwl-members",
-                web::get().to(get_coc_cwl_members),
-            )
-            .route("/api/coc/players/{tag}", web::get().to(get_coc_player))
-            .route(
-                "/api/coc/players/{tag}/identity",
-                web::get().to(get_coc_player_identity),
-            )
-            .route(
-                "/api/coc/players/{tag}/kickpoints",
-                web::get().to(get_coc_player_kickpoints),
-            )
-            .route(
-                "/api/coc/players/{tag}/kickpoints/details",
-                web::get().to(get_coc_player_kickpoints_details),
-            )
-            // CR Routes
-            .route("/api/cr/clans", web::get().to(get_cr_clans))
-            .route("/api/cr/coleaders", web::get().to(get_cr_coleaders))
-            .route("/api/cr/clans/{tag}", web::get().to(get_cr_clan_info))
-            .route(
-                "/api/cr/clans/{tag}/config",
-                web::get().to(get_cr_clan_config),
-            )
-            .route(
-                "/api/cr/clans/{tag}/members",
-                web::get().to(get_cr_clan_members),
-            )
-            .route(
-                "/api/cr/clans/{tag}/members-lite",
-                web::get().to(get_cr_clan_members_lite),
-            )
-            .route(
-                "/api/cr/clans/{tag}/kickpoint-reasons",
-                web::get().to(get_cr_clan_kickpoint_reasons),
-            )
-            .route("/api/cr/players/{tag}", web::get().to(get_cr_player))
-            .route(
-                "/api/cr/players/{tag}/identity",
-                web::get().to(get_cr_player_identity),
-            )
-            .route(
-                "/api/cr/players/{tag}/kickpoints",
-                web::get().to(get_cr_player_kickpoints),
-            )
-            .route(
-                "/api/cr/players/{tag}/kickpoints/details",
-                web::get().to(get_cr_player_kickpoints_details),
-            )
-            // BS Routes
-            // Die Website spricht auch hier von "clans" — uebersetzt wird erst
-            // an der Grenze zum Bot, der "clubs" sagt.
-            .route("/api/bs/clans", web::get().to(get_bs_clans))
-            .route("/api/bs/clans/{tag}", web::get().to(get_bs_clan_info))
-            .route(
-                "/api/bs/clans/{tag}/config",
-                web::get().to(get_bs_clan_config),
-            )
-            .route(
-                "/api/bs/clans/{tag}/members",
-                web::get().to(get_bs_clan_members),
-            )
-            .route(
-                "/api/bs/clans/{tag}/members-lite",
-                web::get().to(get_bs_clan_members_lite),
-            )
-            .route(
-                "/api/bs/clans/{tag}/kickpoint-reasons",
-                web::get().to(get_bs_clan_kickpoint_reasons),
-            )
-            .route("/api/bs/players/{tag}", web::get().to(get_bs_player))
-            .route(
-                "/api/bs/players/{tag}/identity",
-                web::get().to(get_bs_player_identity),
-            )
-            .route(
-                "/api/bs/players/{tag}/kickpoints",
-                web::get().to(get_bs_player_kickpoints),
-            )
-            .route(
-                "/api/bs/players/{tag}/kickpoints/details",
-                web::get().to(get_bs_player_kickpoints_details),
-            )
-            // Common/Legacy Routes
-            .route("/api/guild/channels", web::get().to(get_guild_channels))
-            .route("/api/guild", web::get().to(get_guild_info))
-            .route("/api/admin/status", web::get().to(get_admin_status))
-            .route("/api/admin/latency", web::get().to(get_latency_history))
-            .route("/api/sideclans", web::get().to(get_side_clans))
-            // Ticket-Dashboard. Die spezifischen Pfade müssen VOR /{id}
-            // stehen, sonst schluckt der Platzhalter "stats" und "panels".
-            .route(
-                "/api/tickets/verwaltung/guilds",
-                web::get().to(get_verwaltung_guilds),
-            )
-            .route("/api/tickets/verwaltung", web::get().to(get_verwaltung))
-            .route(
-                "/api/tickets/verwaltung/{aktion:.*}",
-                web::post().to(post_verwaltung),
-            )
-            .route("/api/tickets/guilds", web::get().to(get_ticket_guilds))
-            .route("/api/tickets/stats", web::get().to(get_ticket_stats))
-            .route("/api/tickets/panels", web::get().to(get_ticket_panels))
-            .route("/api/tickets/legacy", web::get().to(get_ticket_legacy))
-            .route("/api/tickets", web::get().to(get_ticket_list))
-            .route("/api/tickets/{id}", web::get().to(get_ticket_detail))
+            .configure(routen)
     })
     .bind((bind_adresse.as_str(), port))?
     .run()
     .await
+}
+
+/// Legt die Tabellen an bzw. zieht ältere Stände nach. Auch von den Tests
+/// benutzt, damit sie gegen dasselbe Schema laufen wie der Betrieb.
+pub(crate) async fn tabellen_anlegen(pool: &sqlx::PgPool) {
+    // Create cache table if not exists
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS cache (
+            key TEXT PRIMARY KEY,
+            body BYTEA NOT NULL,
+            status INTEGER NOT NULL,
+            updated_at BIGINT NOT NULL
+        )",
+    )
+    .execute(pool)
+    .await
+    .expect("Failed to run migrations (cache)");
+
+    // Create users table if not exists
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS users (
+            id SERIAL PRIMARY KEY,
+            discord_id TEXT UNIQUE NOT NULL,
+            username TEXT NOT NULL,
+            global_name TEXT,
+            nickname TEXT,
+            avatar TEXT,
+            highest_role TEXT,
+            is_admin BOOLEAN DEFAULT FALSE,
+            linked_players TEXT,
+            linked_cr_players TEXT DEFAULT '[]',
+            updated_at BIGINT NOT NULL
+        )",
+    )
+    .execute(pool)
+    .await
+    .expect("Failed to run migrations (users)");
+
+    // Add linked_cr_players column if it doesn't exist (for existing databases)
+    let _ = sqlx::query(
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS linked_cr_players TEXT DEFAULT '[]'",
+    )
+    .execute(pool)
+    .await;
+
+    // Dasselbe fuer Brawl Stars
+    let _ = sqlx::query(
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS linked_bs_players TEXT DEFAULT '[]'",
+    )
+    .execute(pool)
+    .await;
+
+    // Create latency_measurements table if not exists
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS latency_measurements (
+            id SERIAL PRIMARY KEY,
+            api_name TEXT NOT NULL,
+            latency_ms INTEGER NOT NULL,
+            timestamp BIGINT NOT NULL
+        )",
+    )
+    .execute(pool)
+    .await
+    .expect("Failed to run migrations (latency)");
+
+    // Create side_clans table
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS side_clans (
+            clan_tag TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            belongs_to TEXT,
+            display_index INTEGER DEFAULT 0,
+            badge_url TEXT
+        )",
+    )
+    .execute(pool)
+    .await
+    .expect("Failed to run migrations (side_clans)");
+
+    // Add display_index column if it doesn't exist (for existing databases)
+    let _ = sqlx::query(
+        "ALTER TABLE side_clans ADD COLUMN IF NOT EXISTS display_index INTEGER DEFAULT 0",
+    )
+    .execute(pool)
+    .await;
+
+    // Add badge_url column if it doesn't exist (for existing databases)
+    let _ = sqlx::query("ALTER TABLE side_clans ADD COLUMN IF NOT EXISTS badge_url TEXT")
+        .execute(pool)
+        .await;
+
+    // Create side_clans_cwl_stats table
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS side_clans_cwl_stats (
+            clan_tag TEXT NOT NULL,
+            season TEXT NOT NULL,
+            league_id INTEGER,
+            league_name TEXT,
+            league_badge_url TEXT,
+            rank INTEGER,
+            PRIMARY KEY (clan_tag, season),
+            FOREIGN KEY (clan_tag) REFERENCES side_clans(clan_tag) ON DELETE CASCADE
+        )",
+    )
+    .execute(pool)
+    .await
+    .expect("Failed to run migrations (side_clans_cwl_stats)");
+
+    // Migration for existing table
+    let _ = sqlx::query(
+        "ALTER TABLE side_clans_cwl_stats ADD COLUMN IF NOT EXISTS league_badge_url TEXT",
+    )
+    .execute(pool)
+    .await;
+}
+
+/// Alle Routen der Website. Steht außerhalb von `main`, damit die Tests
+/// genau diese Verdrahtung prüfen und nicht eine nachgebaute.
+pub(crate) fn routen(cfg: &mut web::ServiceConfig) {
+    cfg
+        .route("/auth/discord/login", web::get().to(discord_login))
+        .route("/auth/discord/callback", web::get().to(discord_callback))
+        .route("/auth/me", web::get().to(get_me))
+        .route("/auth/logout", web::post().to(logout))
+        // Der Schreibweg. Eine Route für alle Spiele und alle Aktionen —
+        // siehe manage.rs, warum das Absicht ist.
+        .route(
+            "/api/{spiel}/manage/{aktion:.*}",
+            web::post().to(manage_weiterleitung),
+        )
+        .route("/api/me/accounts", web::get().to(get_my_player_accounts))
+        .route("/api/users/{id}", web::get().to(get_user))
+        .route(
+            "/api/users/{id}/accounts",
+            web::get().to(get_user_player_accounts),
+        )
+        // CoC Routes
+        .route("/api/coc/clans", web::get().to(get_coc_clans))
+        .route("/api/coc/clans/{tag}", web::get().to(get_coc_clan_info))
+        .route(
+            "/api/coc/clans/{tag}/config",
+            web::get().to(get_coc_clan_config),
+        )
+        .route(
+            "/api/coc/clans/{tag}/members",
+            web::get().to(get_coc_clan_members),
+        )
+        .route(
+            "/api/coc/clans/{tag}/members-lite",
+            web::get().to(get_coc_clan_members_lite),
+        )
+        .route(
+            "/api/coc/clans/{tag}/kickpoint-reasons",
+            web::get().to(get_coc_clan_kickpoint_reasons),
+        )
+        .route(
+            "/api/coc/clans/{tag}/listeningevents",
+            web::get().to(get_coc_clan_listening_events),
+        )
+        .route(
+            "/api/coc/clans/{tag}/war-members",
+            web::get().to(get_coc_clan_war_members),
+        )
+        .route(
+            "/api/coc/clans/{tag}/raid-members",
+            web::get().to(get_coc_raid_members),
+        )
+        .route(
+            "/api/coc/clans/{tag}/cwl-members",
+            web::get().to(get_coc_cwl_members),
+        )
+        .route("/api/coc/players/{tag}", web::get().to(get_coc_player))
+        .route(
+            "/api/coc/players/{tag}/identity",
+            web::get().to(get_coc_player_identity),
+        )
+        .route(
+            "/api/coc/players/{tag}/kickpoints",
+            web::get().to(get_coc_player_kickpoints),
+        )
+        .route(
+            "/api/coc/players/{tag}/kickpoints/details",
+            web::get().to(get_coc_player_kickpoints_details),
+        )
+        // CR Routes
+        .route("/api/cr/clans", web::get().to(get_cr_clans))
+        .route("/api/cr/coleaders", web::get().to(get_cr_coleaders))
+        .route("/api/cr/clans/{tag}", web::get().to(get_cr_clan_info))
+        .route(
+            "/api/cr/clans/{tag}/config",
+            web::get().to(get_cr_clan_config),
+        )
+        .route(
+            "/api/cr/clans/{tag}/members",
+            web::get().to(get_cr_clan_members),
+        )
+        .route(
+            "/api/cr/clans/{tag}/members-lite",
+            web::get().to(get_cr_clan_members_lite),
+        )
+        .route(
+            "/api/cr/clans/{tag}/kickpoint-reasons",
+            web::get().to(get_cr_clan_kickpoint_reasons),
+        )
+        .route("/api/cr/players/{tag}", web::get().to(get_cr_player))
+        .route(
+            "/api/cr/players/{tag}/identity",
+            web::get().to(get_cr_player_identity),
+        )
+        .route(
+            "/api/cr/players/{tag}/kickpoints",
+            web::get().to(get_cr_player_kickpoints),
+        )
+        .route(
+            "/api/cr/players/{tag}/kickpoints/details",
+            web::get().to(get_cr_player_kickpoints_details),
+        )
+        // BS Routes
+        // Die Website spricht auch hier von "clans" — uebersetzt wird erst
+        // an der Grenze zum Bot, der "clubs" sagt.
+        .route("/api/bs/clans", web::get().to(get_bs_clans))
+        .route("/api/bs/clans/{tag}", web::get().to(get_bs_clan_info))
+        .route(
+            "/api/bs/clans/{tag}/config",
+            web::get().to(get_bs_clan_config),
+        )
+        .route(
+            "/api/bs/clans/{tag}/members",
+            web::get().to(get_bs_clan_members),
+        )
+        .route(
+            "/api/bs/clans/{tag}/members-lite",
+            web::get().to(get_bs_clan_members_lite),
+        )
+        .route(
+            "/api/bs/clans/{tag}/kickpoint-reasons",
+            web::get().to(get_bs_clan_kickpoint_reasons),
+        )
+        .route("/api/bs/players/{tag}", web::get().to(get_bs_player))
+        .route(
+            "/api/bs/players/{tag}/identity",
+            web::get().to(get_bs_player_identity),
+        )
+        .route(
+            "/api/bs/players/{tag}/kickpoints",
+            web::get().to(get_bs_player_kickpoints),
+        )
+        .route(
+            "/api/bs/players/{tag}/kickpoints/details",
+            web::get().to(get_bs_player_kickpoints_details),
+        )
+        // Common/Legacy Routes
+        .route("/api/guild/channels", web::get().to(get_guild_channels))
+        .route("/api/guild", web::get().to(get_guild_info))
+        .route("/api/admin/status", web::get().to(get_admin_status))
+        .route("/api/admin/latency", web::get().to(get_latency_history))
+        .route("/api/sideclans", web::get().to(get_side_clans))
+        // Ticket-Dashboard. Die spezifischen Pfade müssen VOR /{id}
+        // stehen, sonst schluckt der Platzhalter "stats" und "panels".
+        .route(
+            "/api/tickets/verwaltung/guilds",
+            web::get().to(get_verwaltung_guilds),
+        )
+        .route("/api/tickets/verwaltung", web::get().to(get_verwaltung))
+        .route(
+            "/api/tickets/verwaltung/{aktion:.*}",
+            web::post().to(post_verwaltung),
+        )
+        .route("/api/tickets/guilds", web::get().to(get_ticket_guilds))
+        .route("/api/tickets/stats", web::get().to(get_ticket_stats))
+        .route("/api/tickets/panels", web::get().to(get_ticket_panels))
+        .route("/api/tickets/legacy", web::get().to(get_ticket_legacy))
+        .route("/api/tickets", web::get().to(get_ticket_list))
+        .route("/api/tickets/{id}", web::get().to(get_ticket_detail));
 }

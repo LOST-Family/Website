@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { discordText } from './formatierung';
     /**
      * Verwaltung der Ticket-Panels, Menüs und der Sperrliste eines Servers.
      *
@@ -852,22 +853,6 @@
 
     function platzhalterErsetzen(text: string, panel: string): string {
         return text.replace(/\{user\}/g, '@Nutzer').replace(/\{panel_name\}/g, panel);
-    }
-
-    /**
-     * Sehr kleiner Teil von Discords Markdown für die Vorschau. Erst alles
-     * maskieren, dann gezielt Fett/Kursiv/Unterstrichen einsetzen — so kann
-     * kein eingegebenes HTML durchrutschen.
-     */
-    function discordText(text: string): string {
-        return text
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-            .replace(/__(.+?)__/g, '<u>$1</u>')
-            .replace(/\*(.+?)\*/g, '<em>$1</em>');
     }
 
     /** Eigene Emojis (`<:name:id>`) als `:name:` zeigen, Unicode bleibt. */
