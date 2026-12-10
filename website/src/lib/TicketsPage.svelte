@@ -2,6 +2,7 @@
     import { onMount, tick } from 'svelte';
     import { user, loading as authLoading, login } from './auth';
     import TicketVerwaltung from './TicketVerwaltung.svelte';
+    import { formatiere } from './formatierung';
     import {
         ticketGuilds,
         ladeTicketGuilds,
@@ -267,48 +268,6 @@
     $: nurVerwaltung = nurVerwalten(guild);
 
     // --- Darstellung des Verlaufs ------------------------------------------
-
-    function esc(t: string): string {
-        return t
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
-    }
-
-    /** Inline-Auszeichnung (Fett, Kursiv, Unterstrichen, Durchgestrichen, Code, Links). Zuerst wird alles maskiert. */
-    function inline(roh: string): string {
-        const teile: string[] = [];
-        const merke = (html: string) => `\u0000${teile.push(html) - 1}\u0000`;
-        let t = esc(roh);
-        t = t.replace(/`([^`\n]+)`/g, (_, c) => merke(`<code>${c}</code>`));
-        // Der Text ist hier schon maskiert: ein `&` beginnt immer eine Entität.
-        // Nur `&amp;` (ein echtes &) gehört zur Adresse; an `&lt;`, `&gt;`,
-        // `&quot;` endet sie – sonst wandert bei `<https://…>` oder
-        // "https://…" ein halbes `&gt`/`&quot` in den Link.
-        t = t.replace(/https?:\/\/(?:&amp;|[^\s<&])*(?:&amp;|[^\s<&.,;:!?)\]*~])/g, (u) =>
-            merke(`<a href="${u}" target="_blank" rel="noreferrer">${u}</a>`),
-        );
-        t = t
-            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-            .replace(/__(.+?)__/g, '<u>$1</u>')
-            .replace(/~~(.+?)~~/g, '<s>$1</s>')
-            .replace(/\*(?!\s)(.+?)\*/g, '<em>$1</em>');
-        return t.replace(/\u0000(\d+)\u0000/g, (_, n) => teile[Number(n)]);
-    }
-
-    /** Discord-Text als sicheres HTML: Codeblöcke, dann Inline-Auszeichnung. */
-    function formatiere(text: string | null | undefined): string {
-        if (!text) return '';
-        let aus = '';
-        let pos = 0;
-        for (const m of text.matchAll(/```(?:[\w+-]+\n)?([\s\S]*?)```/g)) {
-            aus += inline(text.slice(pos, m.index));
-            aus += `<pre>${esc(m[1].replace(/\n$/, ''))}</pre>`;
-            pos = (m.index ?? 0) + m[0].length;
-        }
-        return aus + inline(text.slice(pos));
-    }
 
     function tagKey(d: Date): string {
         return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
