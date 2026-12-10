@@ -154,7 +154,6 @@ async fn mitgliederliste_je_rang() {
 /// sieht jedes Mitglied irgendeines Clans die Summen aller Clans — behoben in
 /// `audit-20261210` (5664973).
 #[actix_web::test]
-#[ignore = "Fehler auf main, behoben in audit-20261210 (5664973)"]
 async fn kickpunkt_summen_nicht_fuer_fremde_clans() {
     let pool = db_oder_raus!();
     person_anlegen(&pool, Person { id: "4401", rolle: Some("MEMBER"), coc: &["#ICH"], ..Default::default() }).await;

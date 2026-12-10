@@ -65,7 +65,6 @@ async fn datenbank_weg() {
 /// gilt dann die Token-Rolle. Behoben in `audit-20261210` (6293eac:
 /// „keine Zeile, auch Datenbank weg, heißt keine Rolle“).
 #[actix_web::test]
-#[ignore = "Fehler auf main, behoben in audit-20261210 (6293eac)"]
 async fn datenbank_weg_gibt_keine_rolle_aus_dem_token() {
     let app = app(Aufbau::neu(tote_db()).zustand()).await;
     let k = keks_mit("6201", Some("ADMIN"), jetzt() + 3600, GEHEIMNIS);
@@ -177,7 +176,6 @@ async fn unerwartete_daten_im_speicher() {
 /// `/api/users/{id}` ungeprüft in die Bot-Adresse (ein Vize konnte so z. B.
 /// `..%2Fguild` anfragen). Behoben in `audit-20261210` (5bd267d).
 #[actix_web::test]
-#[ignore = "Fehler auf main, behoben in audit-20261210 (5bd267d)"]
 async fn nutzer_id_nur_ziffern() {
     let pool = db_oder_raus!();
     person_anlegen(&pool, Person { id: "6701", rolle: Some("COLEADER"), ..Default::default() }).await;

@@ -167,7 +167,6 @@ async fn herabstufung_wirkt_sofort() {
 /// (6293eac, „fehlende users-Zeile ließ die Token-Rolle stehen“); der Test
 /// läuft nach dem Zusammenführen mit.
 #[actix_web::test]
-#[ignore = "Fehler auf main, behoben in audit-20261210 (6293eac)"]
 async fn ohne_users_zeile_kein_rang_aus_dem_token() {
     let pool = db_oder_raus!();
     let app = app(Aufbau::neu(pool).zustand()).await;
