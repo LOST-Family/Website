@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount, createEventDispatcher } from 'svelte';
+    import { zahlImSpiel, zahlAusBotliste } from './mitgliederzahl';
     import ClanDetailPage from './ClanDetailPage.svelte';
     import CRClanDetailPage from './CRClanDetailPage.svelte';
     import BSClubDetailPage from './BSClubDetailPage.svelte';
@@ -18,6 +19,7 @@
         tag: string;
         nameDB: string;
         index: number;
+        mitgliederImSpiel?: number;
         badgeUrl: string;
     }
 
@@ -76,27 +78,31 @@
     }
 
     async function loadCounts(list: Clan[], prefix: string) {
+        // Zahl aus dem Spiel (Backend hängt sie an die Liste); nur wo sie fehlt,
+        // auf die Bot-Liste zurückfallen (siehe mitgliederzahl.ts).
         counts = {};
+        for (const c of list) {
+            const n = zahlImSpiel(c);
+            if (n !== null) counts[c.tag] = n;
+        }
+        counts = counts;
         await Promise.all(
-            list.map(async (c) => {
-                try {
-                    const res = await fetch(
-                        `${apiBaseUrl}${prefix}/clans/${encodeURIComponent(c.tag)}/members-lite`,
-                    );
-                    if (!res.ok) return;
-                    const m = await res.json();
-                    if (!Array.isArray(m)) return;
-                    counts[c.tag] = m.filter(
-                        (p: any) =>
-                            p && p.tag && !p.isHidden &&
-                            String(p.roleInClan || '').toUpperCase() !==
-                                'NOTINCLAN',
-                    ).length;
-                    counts = counts;
-                } catch {
-                    /* Zahl bleibt einfach weg */
-                }
-            }),
+            list
+                .filter((c) => !(c.tag in counts))
+                .map(async (c) => {
+                    try {
+                        const res = await fetch(
+                            `${apiBaseUrl}${prefix}/clans/${encodeURIComponent(c.tag)}/members-lite`,
+                        );
+                        if (!res.ok) return;
+                        const n = zahlAusBotliste(await res.json());
+                        if (n === null) return;
+                        counts[c.tag] = n;
+                        counts = counts;
+                    } catch {
+                        /* Zahl bleibt einfach weg */
+                    }
+                }),
         );
     }
 

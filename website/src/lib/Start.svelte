@@ -8,6 +8,7 @@
     import DiscordSection from './DiscordSection.svelte';
     import ClansSection from './ClansSection.svelte';
     import FeaturesSection from './FeaturesSection.svelte';
+    import { zahlImSpiel, zahlAusBotliste } from './mitgliederzahl';
 
     export let apiBaseUrl: string;
     export let fallbackIcon: string;
@@ -42,22 +43,25 @@
         );
         spiele[i].clans = clans;
         spiele = spiele;
+        // Zahl aus dem Spiel (Backend hängt sie an die Liste); nur wo sie fehlt,
+        // auf die Bot-Liste zurückfallen.
+        for (const c of clans) spiele[i].zahlen[c.tag] = zahlImSpiel(c);
+        spiele = spiele;
         await Promise.all(
-            clans.map(async (c: any) => {
-                try {
-                    const r = await fetch(
-                        `${apiBaseUrl}${prefix}/clans/${encodeURIComponent(c.tag)}/members-lite`,
-                    );
-                    if (!r.ok) throw new Error('x');
-                    const m = await r.json();
-                    spiele[i].zahlen[c.tag] = Array.isArray(m)
-                        ? m.filter((p: any) => p && p.tag && !p.isHidden).length
-                        : null;
-                } catch {
-                    spiele[i].zahlen[c.tag] = null;
-                }
-                spiele = spiele;
-            }),
+            clans
+                .filter((c: any) => spiele[i].zahlen[c.tag] === null)
+                .map(async (c: any) => {
+                    try {
+                        const r = await fetch(
+                            `${apiBaseUrl}${prefix}/clans/${encodeURIComponent(c.tag)}/members-lite`,
+                        );
+                        if (!r.ok) throw new Error('x');
+                        spiele[i].zahlen[c.tag] = zahlAusBotliste(await r.json());
+                    } catch {
+                        spiele[i].zahlen[c.tag] = null;
+                    }
+                    spiele = spiele;
+                }),
         );
     }
 
