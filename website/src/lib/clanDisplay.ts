@@ -99,3 +99,16 @@ export function getClanBadgeUrl(clan: any): string | undefined {
     if (clan.badgeUrls?.small) return clan.badgeUrls.small;
     return undefined;
 }
+
+// Supercell liefert jedes CoC-Wappen in drei Größen (/badges/70/, /200/, /512/).
+// Die Listen zeigen es mit 32–44 px, geladen wurde aber die 512er (~240 KB je
+// Wappen, ~2 MB auf der Startseite). Seitencheck 10.12.2026: kleine Datei als
+// src, die 200er nur für hochauflösende Bildschirme über srcset.
+const COC_WAPPEN = /^(https:\/\/api-assets\.clashofclans\.com\/badges\/)(?:70|200|512)(\/.+)$/;
+
+export function wappenKlein(url: string | undefined | null): { src: string; srcset?: string } | undefined {
+    if (!url) return undefined;
+    const m = COC_WAPPEN.exec(url);
+    if (!m) return { src: url };
+    return { src: `${m[1]}70${m[2]}`, srcset: `${m[1]}70${m[2]} 70w, ${m[1]}200${m[2]} 200w` };
+}

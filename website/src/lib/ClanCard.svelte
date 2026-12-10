@@ -3,7 +3,7 @@
     // über on:navigate), Strg-/Mittelklick öffnet sie normal in neuem Tab.
     import { createEventDispatcher } from 'svelte';
     import type { GameType } from './auth';
-    import { getClanBadgeUrl } from './clanDisplay';
+    import { getClanBadgeUrl, wappenKlein } from './clanDisplay';
 
     export let clan: any;
     export let nr: number;
@@ -15,7 +15,7 @@
     const dispatch = createEventDispatcher();
 
     $: pfad = `${gameType}/clan/${(clan.tag || '').replace('#', '')}`;
-    $: badge = getClanBadgeUrl(clan);
+    $: badge = wappenKlein(getClanBadgeUrl(clan));
     $: frei = mitglieder === null ? null : kapazitaet - mitglieder;
 
     function klick(e: MouseEvent) {
@@ -28,7 +28,7 @@
 <a class="zeile" href={'/' + pfad} on:click={klick}>
     <span class="nr mono leise">{String(nr).padStart(2, '0')}</span>
     {#if badge}
-        <img src={badge} alt="" width="44" height="44" loading="lazy" />
+        <img src={badge.src} srcset={badge.srcset} sizes="44px" alt="" width="44" height="44" loading="lazy" />
     {:else}
         <span></span>
     {/if}

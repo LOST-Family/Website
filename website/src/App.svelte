@@ -56,6 +56,42 @@
             ? import.meta.env.VITE_API_BASE_URL
             : 'http://localhost:8888';
 
+    // Seitentitel je Ansicht (die statischen Seiten heißen „Minecraft · LOST Family“ usw.; die Svelte-Seiten
+    // hießen bisher alle nur „LOST Family“ – Tabs und Verlauf waren nicht zu unterscheiden).
+    const TITEL: Record<string, string> = {
+        '/coc/clans': 'Clans', '/cr/clans': 'Clash-Royale-Clans', '/bs/clans': 'Brawl-Stars-Clubs',
+        '/coc/cwl': 'CWL', '/coc/aufstellung': 'CWL-Aufstellung', '/my-clans': 'Deine Clans',
+        '/account': 'Verknüpfte Accounts', '/tickets': 'Tickets', '/admin': 'Admin', '/admin/clans': 'Alle Clans',
+    };
+    function titelFuer(pfad: string): string | null {
+        if (pfad === '/' || pfad === '') return null;
+        if (TITEL[pfad]) return TITEL[pfad];
+        if (/^\/(coc|cr|bs)\/clan\/|^\/clan\//.test(pfad)) return pfad.startsWith('/bs/') ? 'Club' : 'Clan';
+        if (pfad.startsWith('/profile/')) return 'Profil';
+        return 'Seite nicht gefunden';
+    }
+    $: {
+        const t = titelFuer(currentPath);
+        document.title = t ? `${t} · LOST Family` : 'LOST Family';
+        // Unbekannte Adressen nicht indexieren (<svelte:head> darf nicht in einem {#if} stehen)
+        let robots = document.head.querySelector<HTMLMetaElement>('meta[name="robots"][data-spa]');
+        if (t === 'Seite nicht gefunden') {
+            if (!robots) {
+                robots = document.createElement('meta');
+                robots.name = 'robots';
+                robots.content = 'noindex';
+                robots.dataset.spa = '';
+                document.head.append(robots);
+            }
+        } else robots?.remove();
+    }
+
+    function zurStart(e: MouseEvent) {
+        if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        handleNavigate(new CustomEvent('navigate', { detail: 'home' }));
+    }
+
     $: aktiv = /^\/(coc|cr|bs)\/(clans|clan\/)|^\/clan\//.test(currentPath)
         ? 'clans'
         : currentPath === '/coc/cwl' || currentPath === '/coc/aufstellung'
@@ -258,6 +294,14 @@
                     on:navigate={handleNavigate}
                 />
             {/if}
+        {:else}
+            <!-- Unbekannte Adresse: vorher blieb die Seite leer (Seitencheck 10.12.2026). Den Status 200 setzt
+                 der SPA-Rückfall von nginx; das noindex oben hält solche Adressen wenigstens aus Suchmaschinen. -->
+            <section class="anmeldung">
+                <h1 class="d">Seite nicht <span class="eis">gefunden</span></h1>
+                <p>Unter dieser Adresse gibt es nichts.</p>
+                <a class="knopf" href="/" on:click={zurStart}>Zur Startseite</a>
+            </section>
         {/if}
 
     </main>
