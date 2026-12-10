@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { wappenKlein } from './clanDisplay';
 
     export let theme: 'dark' | 'light';
     export let apiBaseUrl: string;
@@ -297,8 +298,11 @@
                         <div class="cwl-clan">
                             <div class="cwl-zeile">
                                 {#if entry.clan.badge_url}
+                                    {@const w = wappenKlein(entry.clan.badge_url)}
                                     <img
-                                        src={entry.clan.badge_url}
+                                        src={w?.src}
+                                        srcset={w?.srcset}
+                                        sizes="32px"
                                         alt=""
                                         class="wappen"
                                         width="32"

@@ -35,7 +35,7 @@
             ['1v1', '1v1-Event', 'Monatliches Turnier', erster, tag(j, m + 1, 0)],
             ['perfect', 'Perfect Day Battle', 'Legend-Liga 1', pdVon, pdBis],
             ['trophy', 'Trophy Hunt', 'Legend-Liga 2', thVon, plus(thVon, 6)],
-            ['spieleabend', 'Spieleabend', 'Discord · jeden Samstag 20 Uhr', null, null],
+            ['spieleabend', 'Spieleabend', 'Im Discord', null, null],
         ];
     }
     const HEUTE = new Date();

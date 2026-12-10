@@ -4,7 +4,7 @@
     import CRClanDetailPage from './CRClanDetailPage.svelte';
     import BSClubDetailPage from './BSClubDetailPage.svelte';
     import { getApiPrefix, type GameType } from './auth';
-    import { getClanBadgeUrl } from './clanDisplay';
+    import { getClanBadgeUrl, wappenKlein } from './clanDisplay';
 
     export let theme: 'dark' | 'light' = 'dark';
     export let apiBaseUrl: string;
@@ -209,7 +209,7 @@
                 <div class="liste">
                     {#each g.liste as clan, i}
                         {@const f = clan.tag in counts ? MAX[gameType] - counts[clan.tag] : null}
-                        {@const badge = getClanBadgeUrl(clan)}
+                        {@const badge = wappenKlein(getClanBadgeUrl(clan))}
                         <a
                             class="zeile"
                             href="/{gameType}/clan/{clan.tag.replace('#', '')}"
@@ -217,7 +217,7 @@
                         >
                             <span class="nr mono leise">{nr(clan, i)}</span>
                             {#if badge}
-                                <img src={badge} alt="" width="44" height="44" loading="lazy" />
+                                <img src={badge.src} srcset={badge.srcset} sizes="44px" alt="" width="44" height="44" loading="lazy" />
                             {:else}
                                 <span class="platzhalter">{(clan.nameDB || 'C').charAt(0)}</span>
                             {/if}
