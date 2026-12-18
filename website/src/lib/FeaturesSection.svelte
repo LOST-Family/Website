@@ -79,8 +79,8 @@
     <h2 class="d">Lost<span class="eis">SMP</span> 2026</h2>
     <div class="seite">
         <p>
-            Unser eigener Survival-Server. Anmelden, einmal bezahlen, und du
-            stehst automatisch auf der Whitelist.
+            Unser eigener Survival-Server, ab Freitag 18 Uhr kostenlos. Mit Discord
+            anmelden, Minecraft-Namen eintragen, und du stehst auf der Whitelist.
         </p>
         <a class="knopf" href="/minecraft">Zum LostSMP <svg class="pf" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
     </div>
