@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, createEventDispatcher } from 'svelte';
     import ClansKopf from './heim/clans-kopf.svelte';
+    import ClansDetailSkelett from './heim/clans-detail-skelett.svelte';
     import './heim/clans-kader.css';
     import { aufstellung } from './heim/clans-daten';
     import { passtZurSuche } from './suche';
@@ -658,19 +659,7 @@
 <div class="kd-seite hm-seite">
     {#if loading}
         <!-- Zurück geht schon, der Rest als Platzhalter in der Form der Seite (Lauf ui-gefuehl) -->
-        <div class="skelett" role="status" aria-busy="true">
-            <span class="nur-vorleser">Clan wird geladen …</span>
-            <div class="kd-sk-kopf" aria-hidden="true">
-                <span class="sk kd-sk-wimpel"></span>
-                <span class="kd-sk-text">
-                    <span class="sk kd-sk-name"></span>
-                    <span class="sk kd-sk-tag"></span>
-                    <span class="sk kd-sk-zeile"></span>
-                    <span class="sk kd-sk-zeile"></span>
-                    <span class="kd-sk-zahlen"><span class="sk"></span><span class="sk"></span><span class="sk"></span><span class="sk"></span></span>
-                </span>
-            </div>
-        </div>
+        <ClansDetailSkelett rahmen={false} titel="Clan wird geladen" zahlen={4} />
     {:else if error}
         <div class="kd-fehler">
             <h1 class="hm-titel mittel">Clan nicht erreichbar</h1>

@@ -239,12 +239,12 @@
                                 </h2>
                                 {#if player.userId && onNavigateToProfile && isAdmin}
                                     <button
-                                        class="view-profile-btn"
+                                        class="hm-link view-profile-btn"
                                         on:click={() =>
                                             onNavigateToProfile(player.userId)}
                                         title="Profil ansehen"
                                     >
-                                        Profil
+                                        Profil ansehen
                                     </button>
                                 {/if}
                             </div>
@@ -264,23 +264,15 @@
                     </div>
                     <div class="th-display">
                         {#if gameType === 'coc'}
-                            <div class="th-level">
-                                TH {player.townHallLevel}
-                            </div>
+                            <span class="hm-gravur th-level">Rathaus {player.townHallLevel}</span>
                             {#if player.builderHallLevel}
-                                <div class="bh-level">
-                                    BH {player.builderHallLevel}
-                                </div>
+                                <span class="bh-level">Meisterhütte {player.builderHallLevel}</span>
                             {/if}
                         {:else if gameType === 'bs'}
-                            <div class="th-level cr-level">
-                                {player.rankedRankName || 'Ohne Rang'}
-                            </div>
+                            <span class="hm-gravur th-level">{player.rankedRankName || 'Ohne Rang'}</span>
                         {:else}
-                            <div class="th-level cr-level">
-                                {player.arena?.name ||
-                                    `Arena ${player.arena?.id || '?'}`}
-                            </div>
+                            <span class="hm-gravur th-level">{player.arena?.name ||
+                                    `Arena ${player.arena?.id || '?'}`}</span>
                         {/if}
                     </div>
                 </div>
@@ -454,8 +446,10 @@
                                     >
                                         {#if rangLaeuft === r.wert}
                                             <span class="rang-spinner"></span>
+                                        {:else if player.role === r.wert}
+                                            <svg class="rang-haken" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
                                         {/if}
-                                        {r.anzeige}
+                                        {r.anzeige}{#if player.role === r.wert}<span class="nur-vorleser"> (aktueller Rang)</span>{/if}
                                     </button>
                                 {/each}
                             </div>
@@ -488,22 +482,15 @@
                                         {#if kpBearbeitet === kp.id}
                                             <!-- Bearbeiten an Ort und Stelle -->
                                             <div class="kp-formular">
-                                                <input
-                                                    class="kp-feld"
-                                                    type="text"
-                                                    bind:value={kpEntwurf.reason}
-                                                    placeholder="Grund"
-                                                />
-                                                <input
-                                                    class="kp-feld kp-feld-schmal"
-                                                    type="number"
-                                                    bind:value={kpEntwurf.amount}
-                                                />
-                                                <input
-                                                    class="kp-feld"
-                                                    type="date"
-                                                    bind:value={kpEntwurf.date}
-                                                />
+                                                <label class="kp-etikett">Grund
+                                                    <input class="kp-feld" type="text" bind:value={kpEntwurf.reason} />
+                                                </label>
+                                                <label class="kp-etikett kp-schmal">Punkte
+                                                    <input class="kp-feld" type="number" bind:value={kpEntwurf.amount} />
+                                                </label>
+                                                <label class="kp-etikett">Datum
+                                                    <input class="kp-feld" type="date" bind:value={kpEntwurf.date} />
+                                                </label>
                                                 <button
                                                     class="kp-knopf kp-knopf-haupt"
                                                     disabled={kpLaeuft ||
@@ -559,7 +546,8 @@
                                                 {#if canManageKickpoints && onKickpointAction && gameType === 'coc' && kp.id}
                                                     <span class="kp-aktionen">
                                                         {#if kpLoeschFrage === kp.id}
-                                                            <!-- Sicherer Weg zuerst, Aktion benannt (DESIGN.md Bestätigungen) -->
+                                                            <!-- Frage nennt das Ding und die Folge, sicherer Weg zuerst, Aktion benannt (DESIGN.md Bestätigungen) -->
+                                                            <span class="kp-frage">Kickpunkt <b>{kp.description ?? kp.reason ?? 'ohne Grund'}</b> löschen? Lässt sich nicht rückgängig machen.</span>
                                                             <button
                                                                 class="kp-knopf"
                                                                 disabled={kpLaeuft}
@@ -635,23 +623,15 @@
                                             </div>
                                         {/if}
                                         <div class="kp-formular">
-                                            <input
-                                                class="kp-feld"
-                                                type="text"
-                                                bind:value={kpGrund}
-                                                placeholder="Grund"
-                                            />
-                                            <input
-                                                class="kp-feld kp-feld-schmal"
-                                                type="number"
-                                                bind:value={kpAnzahl}
-                                                title="Punkte"
-                                            />
-                                            <input
-                                                class="kp-feld"
-                                                type="date"
-                                                bind:value={kpDatum}
-                                            />
+                                            <label class="kp-etikett">Grund
+                                                <input class="kp-feld" type="text" bind:value={kpGrund} placeholder="z. B. Angriff vergessen" />
+                                            </label>
+                                            <label class="kp-etikett kp-schmal">Punkte
+                                                <input class="kp-feld" type="number" bind:value={kpAnzahl} />
+                                            </label>
+                                            <label class="kp-etikett">Datum
+                                                <input class="kp-feld" type="date" bind:value={kpDatum} />
+                                            </label>
                                             <button
                                                 class="kp-knopf kp-knopf-haupt"
                                                 disabled={kpLaeuft || !kpGrund.trim()}
@@ -660,7 +640,7 @@
                                                         reason: kpGrund.trim(),
                                                         amount: Number(kpAnzahl),
                                                         date: feldZuBot(kpDatum),
-                                                    })}>Eintragen</button
+                                                    })}>Kickpunkt eintragen</button
                                             >
                                             <button
                                                 class="kp-knopf"
@@ -669,6 +649,9 @@
                                                 >Abbrechen</button
                                             >
                                         </div>
+                                        {#if !kpGrund.trim()}
+                                            <p class="kp-fehlt">Zum Eintragen fehlt noch ein Grund: oben einen wählen oder selbst schreiben.</p>
+                                        {/if}
                                     </div>
                                 {:else}
                                     <button
@@ -759,9 +742,7 @@
                                         <div class="progress-track">
                                             <div
                                                 class="progress-bar"
-                                                style="width: {(hero.level /
-                                                    hero.maxLevel) *
-                                                    100}%"
+                                                style:width="{(hero.level / hero.maxLevel) * 100}%"
                                             ></div>
                                         </div>
                                     </div>
@@ -788,9 +769,7 @@
                                         <div class="progress-track">
                                             <div
                                                 class="progress-bar"
-                                                style="width: {(eq.level /
-                                                    eq.maxLevel) *
-                                                    100}%"
+                                                style:width="{(eq.level / eq.maxLevel) * 100}%"
                                             ></div>
                                         </div>
                                     </div>
@@ -839,9 +818,7 @@
                                         <div class="progress-track">
                                             <div
                                                 class="progress-bar"
-                                                style="width: {(troop.level /
-                                                    troop.maxLevel) *
-                                                    100}%"
+                                                style:width="{(troop.level / troop.maxLevel) * 100}%"
                                             ></div>
                                         </div>
                                     </div>
@@ -871,9 +848,7 @@
                                         <div class="progress-track">
                                             <div
                                                 class="progress-bar"
-                                                style="width: {(spell.level /
-                                                    spell.maxLevel) *
-                                                    100}%"
+                                                style:width="{(spell.level / spell.maxLevel) * 100}%"
                                             ></div>
                                         </div>
                                     </div>
@@ -919,16 +894,19 @@
 {/if}
 
 <style>
+    /* Spielerfenster im Vereinsheim (Lauf vereinsheim-rest/clans, 21.12.2026): eine ruhige Holzfläche
+       über abgedunkeltem Raum, Kanten und Schatten wie die Tafeln, Messing nur auf Antippbarem.
+       Drei Größen: Name, Abschnitt/Zahl, Text. Zahlen tabellarisch in Vollkorn, Mono nur für Tags. */
     .laedt-platz {
         /* ungefähr die Höhe der Kennzahlen, damit das Fenster beim Eintreffen nicht stark wächst */
         min-height: 240px;
         padding: 8px 0;
     }
-    /* Spieler-Detail: ruhige Fläche (--fl), Haarlinien, keine Glows. */
     .modal-backdrop {
+        --warn: #f0a490;
         position: fixed;
         inset: 0;
-        background: rgba(7, 11, 20, 0.8);
+        background: rgb(12 9 6 / 0.78);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -936,9 +914,12 @@
         padding: 24px;
     }
     .modal-content {
-        background: var(--fl);
-        box-shadow: inset 0 0 0 1px var(--linie);
+        background: var(--holz-tafel);
         border-radius: var(--radius);
+        box-shadow:
+            inset 0 0 0 1px var(--gold-linie),
+            0 2px 4px rgb(10 7 4 / 0.4),
+            0 24px 64px rgb(10 7 4 / 0.55);
         width: 100%;
         max-width: 760px;
         max-height: calc(100dvh - 48px);
@@ -951,6 +932,7 @@
         overflow-y: auto;
         flex-grow: 1;
         scrollbar-width: thin;
+        scrollbar-color: rgb(242 233 216 / 0.2) transparent;
     }
     .close-modal {
         position: absolute;
@@ -963,11 +945,12 @@
         align-items: center;
         justify-content: center;
         border-radius: 999px;
-        color: var(--leise);
-        background: var(--fl);
+        color: var(--akzent);
+        background: var(--holz-tafel);
     }
     .close-modal:hover {
-        color: var(--text);
+        color: var(--akzent-hell);
+        background: rgb(242 233 216 / 0.06);
     }
     .close-modal svg {
         width: 20px;
@@ -977,7 +960,7 @@
     .modal-header {
         display: flex;
         justify-content: space-between;
-        align-items: flex-start;
+        align-items: center;
         gap: 24px;
         padding: 32px 72px 24px 32px;
         border-bottom: 1px solid var(--linie);
@@ -998,37 +981,28 @@
         min-width: 0;
     }
     .player-titles h2 {
-        font-size: var(--t-xl);
-        font-weight: 600;
+        font-size: 2.25rem;
+        font-weight: 700;
         letter-spacing: -0.02em;
-        line-height: 1.1;
+        line-height: 1.05;
         overflow-wrap: anywhere;
     }
     .title-with-link {
         display: flex;
-        align-items: center;
-        gap: 12px;
+        align-items: baseline;
+        gap: 4px 16px;
         flex-wrap: wrap;
-    }
-    .view-profile-btn {
-        min-height: 44px;
-        padding: 0 4px;
-        color: var(--akzent);
-        font-size: var(--t-s);
-    }
-    .view-profile-btn:hover {
-        color: var(--akzent-hell);
     }
     .player-titles .tag {
         color: var(--leise);
-        margin-top: 4px;
+        margin-top: 6px;
     }
     .clan-info-small {
         display: flex;
         align-items: center;
         gap: 8px;
         margin-top: 8px;
-        font-size: var(--t-s);
+        font-size: var(--h-s);
     }
     .clan-info-small img {
         width: 24px;
@@ -1039,18 +1013,16 @@
         display: flex;
         flex-direction: column;
         align-items: flex-end;
-        gap: 4px;
+        gap: 6px;
         flex: none;
-        font-family: Mono, monospace;
         text-align: right;
     }
     .th-level {
-        color: var(--eis);
-        font-size: var(--t-l);
+        font-weight: 700;
     }
     .bh-level {
         color: var(--leise);
-        font-size: var(--t-s);
+        font-size: var(--h-s);
     }
 
     .modal-body {
@@ -1063,25 +1035,22 @@
         padding: 24px 0;
         border-bottom: 1px solid var(--linie);
     }
-    .stats-grid-large.kickpoints-stats {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
     .stat-card {
         display: flex;
         flex-direction: column-reverse;
         min-width: 0;
     }
     .stat-card .value {
-        font-family: Mono, monospace;
-        font-size: var(--t-zahl);
-        line-height: 1.05;
-        letter-spacing: -0.02em;
+        font-size: var(--h-m);
+        font-weight: 700;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
     }
     .stat-card .value.danger {
-        color: #ffb4a8;
+        color: var(--warn);
     }
     .stat-card .label {
-        font-size: var(--t-s);
+        font-size: var(--h-s);
         color: var(--leise);
     }
 
@@ -1094,13 +1063,13 @@
         padding-bottom: 0;
     }
     .detail-section h3 {
-        font-size: var(--t-l);
-        font-weight: 600;
-        letter-spacing: -0.02em;
+        font-size: var(--h-m);
+        font-weight: 700;
+        line-height: 1.2;
         margin-bottom: 16px;
     }
 
-    /* Rang */
+    /* Rang: Pillen wie die übrigen Knöpfe; der aktuelle ist gefüllt, fett und trägt einen Haken */
     .rang-knoepfe {
         display: flex;
         flex-wrap: wrap;
@@ -1114,19 +1083,31 @@
         padding: 0 18px;
         border-radius: 999px;
         box-shadow: inset 0 0 0 1px var(--rahmen);
-        font-size: var(--t-s);
+        color: var(--akzent);
+        font-size: var(--h-s);
+        font-weight: 700;
+        white-space: nowrap;
+        transition: transform 100ms var(--ease);
     }
     .rang-knopf:hover:not(:disabled) {
-        background: rgba(255, 255, 255, 0.06);
+        background: rgb(242 233 216 / 0.06);
+        color: var(--akzent-hell);
+    }
+    .rang-knopf:active:not(:disabled) {
+        transform: scale(0.97);
     }
     .rang-knopf:disabled {
         cursor: default;
-        opacity: 0.5;
+        color: var(--leise);
     }
     .rang-knopf.aktuell {
-        opacity: 1;
-        color: var(--eis);
-        box-shadow: inset 0 0 0 1px var(--eis);
+        color: var(--text);
+        background: rgb(242 233 216 / 0.1);
+        box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.6);
+    }
+    .rang-haken {
+        width: 16px;
+        height: 16px;
     }
     .rang-spinner {
         width: 12px;
@@ -1143,16 +1124,17 @@
     }
     .rang-meldung {
         margin-top: 12px;
-        font-size: var(--t-s);
-        color: var(--eis);
+        font-size: var(--h-s);
+        color: var(--text);
     }
     .rang-meldung.fehler {
-        color: #ffb4a8;
+        color: var(--warn);
     }
     .rang-fusszeile {
         margin-top: 12px;
-        font-size: var(--t-s);
+        font-size: var(--h-s);
         color: var(--leise);
+        max-width: 60ch;
     }
 
     /* Kickpunkte */
@@ -1173,16 +1155,14 @@
         gap: 16px;
     }
     .kp-reason {
-        font-weight: 600;
+        font-weight: 700;
     }
     .kp-amount {
-        font-family: Mono, monospace;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
     }
     .kp-amount.positive {
-        color: #ffb4a8;
-    }
-    .kp-amount.negative {
-        color: var(--eis);
+        color: var(--warn);
     }
     .kp-footer {
         display: flex;
@@ -1190,23 +1170,38 @@
         align-items: center;
         gap: 4px 16px;
         margin-top: 4px;
-        font-size: var(--t-s);
+        font-size: var(--h-s);
         color: var(--leise);
+        font-variant-numeric: tabular-nums;
     }
     .kp-aktionen {
         margin-left: auto;
         display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
         gap: 8px;
+    }
+    .kp-frage {
+        flex: 1 1 100%;
+        color: var(--text);
     }
     .kp-knopf {
         min-height: 44px;
         padding: 0 16px;
         border-radius: 999px;
         box-shadow: inset 0 0 0 1px var(--rahmen);
-        font-size: var(--t-s);
+        color: var(--text);
+        font-size: var(--h-s);
+        font-weight: 700;
+        white-space: nowrap;
+        transition: transform 100ms var(--ease);
     }
     .kp-knopf:hover:not(:disabled) {
-        background: rgba(255, 255, 255, 0.06);
+        background: rgb(242 233 216 / 0.06);
+    }
+    .kp-knopf:active:not(:disabled) {
+        transform: scale(0.97);
     }
     .kp-knopf:disabled {
         opacity: 0.5;
@@ -1216,14 +1211,13 @@
         background: var(--akzent);
         color: var(--bg);
         box-shadow: none;
-        font-weight: 600;
     }
     .kp-knopf-haupt:hover:not(:disabled) {
         background: var(--akzent-hell);
     }
     .kp-knopf-warnung {
-        box-shadow: inset 0 0 0 1px #ffb4a8;
-        color: #ffb4a8;
+        box-shadow: inset 0 0 0 1px var(--warn);
+        color: var(--warn);
     }
     .kp-neu {
         margin-top: 16px;
@@ -1238,43 +1232,65 @@
         min-height: 44px;
         padding: 0 16px;
         border-radius: 999px;
-        box-shadow: inset 0 0 0 1px var(--linie);
-        font-size: var(--t-s);
+        box-shadow: inset 0 0 0 1px var(--rahmen);
+        color: var(--akzent);
+        font-size: var(--h-s);
         display: inline-flex;
         align-items: center;
         gap: 8px;
     }
+    .kp-grund:hover:not(:disabled) {
+        background: rgb(242 233 216 / 0.06);
+    }
     .kp-grund.gewaehlt {
-        box-shadow: inset 0 0 0 1px var(--eis);
-        color: var(--eis);
+        color: var(--text);
+        font-weight: 700;
+        background: rgb(242 233 216 / 0.1);
+        box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.6);
     }
     .kp-grund-punkte {
-        font-family: Mono, monospace;
         color: var(--leise);
+        font-variant-numeric: tabular-nums;
     }
     .kp-formular {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
-        align-items: center;
+        gap: 12px;
+        align-items: end;
+    }
+    .kp-etikett {
+        display: grid;
+        gap: 4px;
+        flex: 1 1 160px;
+        min-width: 0;
+        font-size: var(--h-s);
+        color: var(--leise);
+    }
+    .kp-etikett.kp-schmal {
+        flex: 0 0 88px;
     }
     .kp-feld {
         min-height: 44px;
         padding: 0 12px;
-        background: none;
-        color: var(--text);
         border: 0;
-        border-bottom: 1px solid var(--rahmen);
+        border-radius: var(--radius);
+        background: var(--bg);
+        box-shadow: inset 0 0 0 1px var(--rahmen);
+        color: var(--text);
         font: inherit;
-        flex: 1 1 140px;
+        font-size: var(--h-s);
+        width: 100%;
         min-width: 0;
+        color-scheme: dark;
     }
-    .kp-feld:focus {
-        outline: none;
-        border-color: var(--akzent);
+    .kp-feld:focus-visible {
+        outline: 2px solid var(--akzent);
+        outline-offset: 2px;
     }
-    .kp-feld-schmal {
-        flex: 0 0 80px;
+    .kp-fehlt {
+        margin-top: 8px;
+        font-size: var(--h-s);
+        color: var(--leise);
     }
 
     /* Weitere Accounts */
@@ -1293,9 +1309,15 @@
         text-align: left;
         border-bottom: 1px solid var(--linie);
     }
+    .other-account-btn .acc-name,
+    .other-acc-card .acc-name {
+        color: var(--akzent);
+    }
     .other-account-btn:hover .acc-name,
     .other-acc-card:hover .acc-name {
-        color: var(--akzent);
+        color: var(--akzent-hell);
+        text-decoration: underline;
+        text-underline-offset: 4px;
     }
     .acc-badge {
         width: 28px;
@@ -1303,7 +1325,7 @@
         object-fit: contain;
     }
     .acc-name {
-        font-weight: 600;
+        font-weight: 700;
     }
     .acc-tag {
         font-family: Mono, monospace;
@@ -1314,17 +1336,17 @@
         justify-content: space-between;
     }
 
-    /* Truppen, Helden, Zauber: Haarlinien-Raster mit dünnem Balken */
+    /* Truppen, Helden, Zauber: dichtes Raster mit dünnem Balken; Volles fett */
     .items-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
         gap: 12px 24px;
     }
     .item-badge {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         gap: 4px 8px;
-        font-size: var(--t-s);
+        font-size: var(--h-s);
     }
     .item-name {
         overflow: hidden;
@@ -1332,23 +1354,26 @@
         white-space: nowrap;
     }
     .item-level {
-        font-family: Mono, monospace;
         color: var(--leise);
+        font-variant-numeric: tabular-nums;
     }
     .item-badge.maxed .item-level {
-        color: var(--eis);
+        color: var(--text);
+        font-weight: 700;
     }
     .progress-track {
         grid-column: 1 / -1;
-        height: 2px;
-        background: var(--linie);
+        height: 3px;
+        border-radius: 2px;
+        background: rgb(242 233 216 / 0.1);
+        overflow: hidden;
     }
     .progress-bar {
         height: 100%;
-        background: var(--leise);
+        background: #8a7a62;
     }
     .item-badge.maxed .progress-bar {
-        background: var(--eis);
+        background: var(--text);
     }
 
     /* Clash Royale / Brawl Stars */
@@ -1368,8 +1393,8 @@
     }
     .arena-fallback-label {
         position: absolute;
-        font-family: Mono, monospace;
-        color: var(--eis);
+        color: var(--leise);
+        font-variant-numeric: tabular-nums;
     }
     .deck-grid {
         display: grid;
@@ -1387,9 +1412,9 @@
         height: auto;
     }
     .card-level {
-        font-family: Mono, monospace;
-        font-size: 0.8125rem;
+        font-size: var(--h-s);
         color: var(--leise);
+        font-variant-numeric: tabular-nums;
     }
     .badges-grid-cr,
     .labels-list {
@@ -1406,7 +1431,7 @@
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        font-size: var(--t-s);
+        font-size: var(--h-s);
     }
     .label-badge img {
         width: 24px;
@@ -1426,22 +1451,22 @@
         .modal-header {
             padding: 24px 64px 20px 20px;
             flex-direction: column;
+            align-items: flex-start;
             gap: 12px;
+        }
+        .player-titles h2 {
+            font-size: 1.75rem;
         }
         .th-display {
             flex-direction: row;
-            align-items: baseline;
+            align-items: center;
             gap: 16px;
         }
         .modal-body {
             padding: 4px 20px 32px;
         }
-        .stats-grid-large,
-        .stats-grid-large.kickpoints-stats {
+        .stats-grid-large {
             grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        .stat-card .value {
-            font-size: 1.75rem;
         }
         .league-icon-large,
         .arena-icon-container,
@@ -1452,6 +1477,12 @@
         .deck-grid {
             grid-template-columns: repeat(4, 1fr);
             gap: 8px;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .rang-knopf,
+        .kp-knopf {
+            transition: none;
         }
     }
 </style>

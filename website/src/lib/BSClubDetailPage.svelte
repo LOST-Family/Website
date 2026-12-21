@@ -2,6 +2,7 @@
     import { createEventDispatcher } from 'svelte';
     import { passtZurSuche } from './suche';
     import ClansKopf from './heim/clans-kopf.svelte';
+    import ClansDetailSkelett from './heim/clans-detail-skelett.svelte';
     import './heim/clans-kader.css';
     import { aufstellung } from './heim/clans-daten';
     import { user, userOverride, hasRequiredRole } from './auth';
@@ -153,9 +154,6 @@
             : '';
     }
 
-    function hideOnError(event: Event) {
-        (event.currentTarget as HTMLImageElement).style.display = 'none';
-    }
 
     function clubTypeDisplay(type: string | undefined): string {
         switch (type) {
@@ -266,6 +264,10 @@
         return isRoleWrong(m.role, m.upstream_role, false);
     }
 
+    // Fehlt ein Bild, bleibt sein Platz in der Zeile stehen (display:none verschöbe das Raster)
+    function bildWeg(e: Event) {
+        (e.currentTarget as HTMLElement).style.visibility = 'hidden';
+    }
     $: reihen = aufstellung(filteredMembers, 'bs');
     $: zurueckText = backPath === '/my-clans' ? 'Deine Clans' : backPath === '/admin/clans' ? 'Clan-Verwaltung' : 'Alle Clubs';
     function zurueck() {
@@ -287,18 +289,7 @@
 <div class="kd-seite hm-seite">
     {#if loading}
         <!-- Platzhalter in der Form der Seite statt Kreisel (Lauf ui-gefuehl) -->
-        <div class="skelett" role="status" aria-busy="true">
-            <span class="nur-vorleser">Club wird geladen …</span>
-            <div class="kd-sk-kopf" aria-hidden="true">
-                <span class="sk kd-sk-wimpel"></span>
-                <span class="kd-sk-text">
-                    <span class="sk kd-sk-name"></span>
-                    <span class="sk kd-sk-tag"></span>
-                    <span class="sk kd-sk-zeile"></span>
-                    <span class="kd-sk-zahlen"><span class="sk"></span><span class="sk"></span><span class="sk"></span></span>
-                </span>
-            </div>
-        </div>
+        <ClansDetailSkelett rahmen={false} titel="Club wird geladen" zahlen={3} />
     {:else if error}
         <div class="kd-fehler">
             <h1 class="hm-titel mittel">Club nicht erreichbar</h1>
@@ -387,7 +378,7 @@
                             {#each r.liste as member (member.tag)}
                                 <button class="kd-zeile" on:click={() => selectPlayer(member)}>
                                     {#if icon(member.icon?.id)}
-                                        <img class="kd-bild" src={icon(member.icon?.id)} alt="" width="32" height="32" loading="lazy" on:error={hideOnError} />
+                                        <img class="kd-bild" src={icon(member.icon?.id)} alt="" width="32" height="32" loading="lazy" on:error={bildWeg} />
                                     {:else}
                                         <span class="kd-bild"></span>
                                     {/if}

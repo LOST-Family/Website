@@ -10,6 +10,7 @@
     import { onMount } from 'svelte';
     import { slide, fade } from './bewegung';
     import { knopfArbeitet } from './knopf';
+    import Skelett from './Skelett.svelte';
 
     export let apiBaseUrl: string;
     export let clanTag: string;
@@ -524,7 +525,7 @@
     {#if offen}
         <div class="le-inhalt">
             {#if laden}
-                <p class="hinweis">Wird geladen …</p>
+                <Skelett anzahl={4} rund={false} titel="Erinnerungen werden geladen" />
             {:else if ladefehler}
                 <p class="fehler">{ladefehler}</p>
                 <button class="le-knopf" on:click={laden_}
@@ -554,7 +555,7 @@
                     <div class="le-luecke"></div>
                     {#if canManage}
                         <button class="le-knopf primaer" on:click={neuAnlegen}>
-                            + Neu
+                            Neue Erinnerung
                         </button>
                     {/if}
                     <button class="le-knopf" on:click={laden_}>
@@ -1003,16 +1004,25 @@
 </section>
 
 <style>
+    /* Arbeitsfläche im Vereinsheim (Lauf vereinsheim-rest/clans): gleiche Farben, Kanten und Knöpfe wie
+       die Clanseite, keine Spielerei. Warnungen in Ziegelrot und immer mit Wort. */
     .le-section {
+        --le-warn: #f0a490;
         padding-bottom: 32px;
     }
     .le-titel {
         margin-bottom: 24px;
     }
     .le-titel h2 {
-        font-size: var(--t-l);
-        font-weight: 600;
-        letter-spacing: -0.02em;
+        font-size: var(--h-m);
+        font-weight: 700;
+        line-height: 1.2;
+    }
+    .le-titel .unter {
+        margin-top: 4px;
+        color: var(--leise);
+        font-size: var(--h-s);
+        max-width: 62ch;
     }
     .le-leiste {
         display: flex;
@@ -1025,19 +1035,26 @@
         flex: 1;
     }
     .le-zahl {
-        font-family: Mono, monospace;
-        font-size: 0.8125rem;
+        font-size: var(--h-s);
         color: var(--leise);
+        font-variant-numeric: tabular-nums;
     }
     .le-knopf {
         min-height: 44px;
         padding: 0 18px;
         border-radius: 999px;
         box-shadow: inset 0 0 0 1px var(--rahmen);
-        font-size: var(--t-s);
+        color: var(--text);
+        font-size: var(--h-s);
+        font-weight: 700;
+        white-space: nowrap;
+        transition: transform 100ms var(--ease);
     }
     .le-knopf:hover:not(:disabled) {
-        background: rgba(255, 255, 255, 0.06);
+        background: rgb(242 233 216 / 0.06);
+    }
+    .le-knopf:active:not(:disabled) {
+        transform: scale(0.97);
     }
     .le-knopf:disabled {
         opacity: 0.5;
@@ -1047,33 +1064,33 @@
         background: var(--akzent);
         color: var(--bg);
         box-shadow: none;
-        font-weight: 600;
     }
     .le-knopf.primaer:hover:not(:disabled) {
         background: var(--akzent-hell);
     }
     .le-knopf.gefahr {
-        color: #ffb4a8;
-        box-shadow: inset 0 0 0 1px #ffb4a8;
+        color: var(--le-warn);
+        box-shadow: inset 0 0 0 1px var(--le-warn);
     }
     .le-meldung {
         margin: 0 0 16px;
-        font-size: var(--t-s);
-        color: var(--eis);
+        font-size: var(--h-s);
+        color: var(--text);
     }
     .le-meldung.fehler {
-        color: #ffb4a8;
+        color: var(--le-warn);
     }
     .le-formular {
-        padding: 24px 0;
+        padding: 24px;
         margin-bottom: 24px;
-        border-top: 1px solid var(--linie);
-        border-bottom: 1px solid var(--linie);
+        background: var(--fl);
+        border-radius: var(--radius);
+        box-shadow: inset 0 0 0 1px var(--linie);
     }
     .le-formular h3 {
-        font-size: var(--t-l);
-        font-weight: 600;
-        letter-spacing: -0.02em;
+        font-size: var(--h-m);
+        font-weight: 700;
+        line-height: 1.2;
         margin-bottom: 16px;
     }
     .le-felder {
@@ -1085,14 +1102,14 @@
         display: flex;
         flex-direction: column;
         gap: 4px;
-        font-size: var(--t-s);
+        font-size: var(--h-s);
         color: var(--leise);
     }
     .le-felder label.breit {
         grid-column: 1 / -1;
     }
     .le-felder small {
-        font-size: 0.8125rem;
+        font-size: var(--h-s);
         line-height: 1.4;
     }
     .le-felder code {
@@ -1108,24 +1125,21 @@
     input,
     textarea {
         min-height: 44px;
-        padding: 8px 0;
+        padding: 8px 12px;
         border: 0;
-        border-bottom: 1px solid var(--rahmen);
-        background: none;
+        border-radius: var(--radius);
+        background: var(--bg);
+        box-shadow: inset 0 0 0 1px var(--rahmen);
         color: var(--text);
         font: inherit;
-        font-size: var(--t-m);
-        border-radius: 0;
+        font-size: var(--h-s);
+        color-scheme: dark;
     }
-    select {
-        background: var(--bg);
-        padding-left: 8px;
-    }
-    select:focus,
-    input:focus,
-    textarea:focus {
-        outline: none;
-        border-color: var(--akzent);
+    select:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible {
+        outline: 2px solid var(--akzent);
+        outline-offset: 2px;
     }
     select:disabled,
     input:disabled {
@@ -1142,9 +1156,9 @@
         align-items: baseline;
         flex-wrap: wrap;
         gap: 4px 12px;
-        font-size: var(--t-l);
-        font-weight: 600;
-        letter-spacing: -0.02em;
+        font-size: var(--h-m);
+        font-weight: 700;
+        line-height: 1.2;
         margin: 40px 0 12px;
     }
     .le-tag {
@@ -1154,8 +1168,8 @@
         color: var(--leise);
     }
     .le-warnung {
-        color: #ffb4a8;
-        font-size: var(--t-s);
+        color: var(--le-warn);
+        font-size: var(--h-s);
         font-weight: 400;
     }
     .le-liste {
@@ -1173,7 +1187,7 @@
         margin-bottom: 8px;
     }
     .le-karte header strong {
-        font-weight: 600;
+        font-weight: 700;
     }
     .le-trenner {
         color: var(--leise);
@@ -1185,14 +1199,18 @@
         color: var(--leise);
     }
     .le-status {
-        font-size: var(--t-s);
+        font-size: var(--h-s);
         color: var(--leise);
     }
     .s-scheduled {
-        color: var(--eis);
+        color: var(--text);
+        font-weight: 700;
     }
     .s-missed {
-        color: #ffb4a8;
+        font-weight: 700;
+    }
+    .s-missed {
+        color: var(--le-warn);
     }
     .le-karte dl {
         margin: 0;
@@ -1204,12 +1222,12 @@
         grid-column: 1 / -1;
     }
     .le-karte dt {
-        font-size: var(--t-s);
+        font-size: var(--h-s);
         color: var(--leise);
     }
     .le-karte dd {
         margin: 0;
-        font-size: 0.9375rem;
+        font-size: var(--h-s);
         overflow-wrap: anywhere;
     }
     .le-karte dd small {
@@ -1224,8 +1242,14 @@
         margin-top: 12px;
     }
     .le-frage {
-        font-size: var(--t-s);
-        color: var(--leise);
+        flex: 1 1 100%;
+        font-size: var(--h-s);
+        color: var(--text);
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .le-knopf {
+            transition: none;
+        }
     }
     @media (max-width: 640px) {
         .le-leiste select {

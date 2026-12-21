@@ -2,6 +2,7 @@
     import { onMount, createEventDispatcher } from 'svelte';
     import { passtZurSuche } from './suche';
     import ClansKopf from './heim/clans-kopf.svelte';
+    import ClansDetailSkelett from './heim/clans-detail-skelett.svelte';
     import './heim/clans-kader.css';
     import { aufstellung } from './heim/clans-daten';
     import { user, userOverride, hasRequiredRole } from './auth';
@@ -10,7 +11,6 @@
         badgeNameFromId,
         getArenaNum,
         getArenaImageUrl,
-        hideOnError,
     } from './crUtils';
     import { getClanBadgeUrl } from './clanDisplay';
     import {
@@ -362,6 +362,10 @@
         leftMembers.length > 0 ||
         changedMembers.length > 0;
 
+    // Fehlt ein Bild, bleibt sein Platz in der Zeile stehen (display:none verschöbe das Raster)
+    function bildWeg(e: Event) {
+        (e.currentTarget as HTMLElement).style.visibility = 'hidden';
+    }
     $: reihen = aufstellung(filteredMembers, 'cr');
     $: zurueckText = backPath === '/my-clans' ? 'Deine Clans' : backPath === '/admin/clans' ? 'Clan-Verwaltung' : 'Alle Clans';
     const zahl = (n: number | undefined | null) => (n ?? 0).toLocaleString('de-DE');
@@ -385,18 +389,7 @@
 <div class="kd-seite hm-seite">
     {#if loading}
         <!-- Platzhalter in der Form der Seite statt Kreisel (Lauf ui-gefuehl) -->
-        <div class="skelett" role="status" aria-busy="true">
-            <span class="nur-vorleser">Clan wird geladen …</span>
-            <div class="kd-sk-kopf" aria-hidden="true">
-                <span class="sk kd-sk-wimpel"></span>
-                <span class="kd-sk-text">
-                    <span class="sk kd-sk-name"></span>
-                    <span class="sk kd-sk-tag"></span>
-                    <span class="sk kd-sk-zeile"></span>
-                    <span class="kd-sk-zahlen"><span class="sk"></span><span class="sk"></span><span class="sk"></span><span class="sk"></span></span>
-                </span>
-            </div>
-        </div>
+        <ClansDetailSkelett rahmen={false} titel="Clan wird geladen" zahlen={4} />
     {:else if error}
         <div class="kd-fehler">
             <h1 class="hm-titel mittel">Clan nicht erreichbar</h1>
@@ -446,7 +439,7 @@
                                 on:click={() => selectPlayer(m)}
                             >
                                 {#if m.arena}
-                                    <img class="kd-bild" src={getArenaImageUrl(m.arena.id)} alt="" title="Arena {getArenaNum(m.arena.id)}" width="32" height="32" loading="lazy" on:error={hideOnError} />
+                                    <img class="kd-bild" src={getArenaImageUrl(m.arena.id)} alt="" title="Arena {getArenaNum(m.arena.id)}" width="32" height="32" loading="lazy" on:error={bildWeg} />
                                 {:else}
                                     <span class="kd-bild"></span>
                                 {/if}
@@ -487,7 +480,7 @@
                                 on:click={() => selectPlayer(m)}
                             >
                                 {#if m.arena}
-                                    <img class="kd-bild" src={getArenaImageUrl(m.arena.id)} alt="" title="Arena {getArenaNum(m.arena.id)}" width="32" height="32" loading="lazy" on:error={hideOnError} />
+                                    <img class="kd-bild" src={getArenaImageUrl(m.arena.id)} alt="" title="Arena {getArenaNum(m.arena.id)}" width="32" height="32" loading="lazy" on:error={bildWeg} />
                                 {:else}
                                     <span class="kd-bild"></span>
                                 {/if}
@@ -528,7 +521,7 @@
                                 on:click={() => selectPlayer(m)}
                             >
                                 {#if m.arena}
-                                    <img class="kd-bild" src={getArenaImageUrl(m.arena.id)} alt="" title="Arena {getArenaNum(m.arena.id)}" width="32" height="32" loading="lazy" on:error={hideOnError} />
+                                    <img class="kd-bild" src={getArenaImageUrl(m.arena.id)} alt="" title="Arena {getArenaNum(m.arena.id)}" width="32" height="32" loading="lazy" on:error={bildWeg} />
                                 {:else}
                                     <span class="kd-bild"></span>
                                 {/if}
@@ -653,7 +646,7 @@
                                 on:click={() => selectPlayer(m)}
                             >
                                 {#if m.arena}
-                                    <img class="kd-bild" src={getArenaImageUrl(m.arena.id)} alt="" title="Arena {getArenaNum(m.arena.id)}" width="32" height="32" loading="lazy" on:error={hideOnError} />
+                                    <img class="kd-bild" src={getArenaImageUrl(m.arena.id)} alt="" title="Arena {getArenaNum(m.arena.id)}" width="32" height="32" loading="lazy" on:error={bildWeg} />
                                 {:else}
                                     <span class="kd-bild"></span>
                                 {/if}
