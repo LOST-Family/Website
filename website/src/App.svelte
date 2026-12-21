@@ -24,6 +24,8 @@
     import AufstellungPage from './lib/AufstellungPage.svelte';
     import Fuss from './lib/Fuss.svelte';
     import Skelett from './lib/Skelett.svelte';
+    import Tuerschild from './lib/heim/arbeit-tuerschild.svelte';
+    import Schluesselbrett from './lib/heim/arbeit-schluesselbrett.svelte';
     // Vereinsheim-Stil für alle Seiten (Holz, Vollkorn, Messing) und die gemeinsamen Materialien
     import './lib/heim/heim.css';
     import './lib/heim/bausteine.css';
@@ -151,28 +153,32 @@
 </script>
 
 {#snippet anmeldungNoetig()}
-    <section class="anmeldung">
-        <h1 class="d">Erst <span class="eis">anmelden</span></h1>
-        <p>Clan-Details und Mitgliederlisten sieht nur, wer mit Discord angemeldet ist.</p>
-        <button type="button" class="knopf" on:click={login}>Mit Discord anmelden</button>
+    <section class="hm-seite anmeldung">
+        <div class="anmeldung-text">
+            <h1 class="hm-titel mittel">Erst anmelden</h1>
+            <p>Clan-Details und Mitgliederlisten sieht nur, wer mit Discord angemeldet ist.</p>
+            <button type="button" class="knopf" on:click={login}>Mit Discord anmelden</button>
+        </div>
+        <Tuerschild />
     </section>
 {/snippet}
 
 <Kopf aktiv={aktiv} on:navigate={handleNavigate} />
 
     {#if $realUser?.is_admin && $userOverride}
-        <div class="override-banner">
+        <div class="override-banner" role="status">
             <span>
-                <strong>Admin Override:</strong> Viewing as {$user?.highest_role ||
-                    'Member'} — Admin Status: {$user?.is_admin ? 'ON' : 'OFF'}
+                Ansicht als <strong>{$user?.highest_role || 'Member'}</strong>, Adminrechte
+                <strong>{$user?.is_admin ? 'an' : 'aus'}</strong>.
             </span>
             <button
+                type="button"
                 on:click={() => {
                     window.location.search = '';
                     window.location.reload();
                 }}
             >
-                Reset
+                Zurücksetzen
             </button>
         </div>
     {/if}
@@ -278,10 +284,13 @@
         {:else}
             <!-- Unbekannte Adresse: vorher blieb die Seite leer (Seitencheck 10.12.2026). Den Status 200 setzt
                  der SPA-Rückfall von nginx; das noindex oben hält solche Adressen wenigstens aus Suchmaschinen. -->
-            <section class="anmeldung">
-                <h1 class="d">Seite nicht <span class="eis">gefunden</span></h1>
-                <p>Unter dieser Adresse gibt es nichts.</p>
-                <a class="knopf" href="/" on:click={zurStart}>Zur Startseite</a>
+            <section class="hm-seite anmeldung">
+                <div class="anmeldung-text">
+                    <h1 class="hm-titel mittel">Seite nicht gefunden</h1>
+                    <p>Unter dieser Adresse hängt nichts. Vielleicht hat sich ein Tippfehler eingeschlichen, oder die Seite ist umgezogen.</p>
+                    <a class="knopf" href="/" on:click={zurStart}>Zur Startseite</a>
+                </div>
+                <Schluesselbrett pfad={currentPath} />
             </section>
         {/if}
 
@@ -290,13 +299,35 @@
 
 <style>
     .sk-rand { padding: 24px var(--rand) 0; }
-    .anmeldung { padding: 96px var(--rand); max-width: 720px; }
-    .anmeldung h1 { font-size: var(--t-h2); margin-bottom: 24px; }
-    .anmeldung p { color: var(--leise); font-size: var(--t-l); margin-bottom: 32px; max-width: 46ch; }
-    .override-banner {
-        display: flex; justify-content: space-between; align-items: center; gap: 16px;
-        padding: 8px var(--rand); border-bottom: 1px solid var(--linie);
-        color: var(--eis); font-size: var(--t-s);
+    /* Hinweisseiten (Erst anmelden, nicht gefunden): Text links, ruhiges Bild rechts; am Handy darunter */
+    .anmeldung {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 48px 64px;
+        padding-top: 96px;
+        padding-bottom: 96px;
     }
-    .override-banner button { min-height: 36px; padding: 0 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--rahmen); }
+    .anmeldung-text { max-width: 620px; }
+    .anmeldung h1 { margin-bottom: 24px; }
+    .anmeldung p { color: #e0d5c0; font-size: var(--h-m); margin-bottom: 32px; max-width: 46ch; text-wrap: pretty; }
+    @media (max-width: 860px) {
+        .anmeldung { grid-template-columns: minmax(0, 1fr); padding-top: 48px; padding-bottom: 64px; }
+        .anmeldung > :global(:last-child) { justify-self: center; }
+    }
+    /* Admin-Ansicht als andere Rolle: schmale Leiste im Holz, Wort statt Farbe */
+    .override-banner {
+        display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+        padding: 8px max(var(--rand), calc((100% - 1360px) / 2 + var(--rand)));
+        border-bottom: 1px solid var(--linie);
+        background: var(--messing-grund);
+        color: #e0d5c0; font-size: var(--h-s);
+    }
+    .override-banner strong { color: var(--text); font-weight: 700; }
+    .override-banner button {
+        min-height: 44px; padding: 0 16px; border-radius: 999px;
+        color: var(--akzent); font-weight: 700; white-space: nowrap;
+        box-shadow: inset 0 0 0 1px rgb(226 181 88 / 0.45);
+    }
+    .override-banner button:hover { color: var(--akzent-hell); box-shadow: inset 0 0 0 1px var(--akzent); }
 </style>

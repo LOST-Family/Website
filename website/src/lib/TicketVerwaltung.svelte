@@ -980,7 +980,7 @@
     $: gepostete = (daten?.menus ?? []).filter((m) => m.posted).length;
 </script>
 
-<div class="verwaltung" data-theme={theme}>
+<div class="verwaltung ar-flaeche-innen" data-theme={theme}>
     <Bestaetigung bind:this={dialog} />
     {#if laedt}
         <Skelett anzahl={5} rund={false} titel="Verwaltung wird geladen" />
@@ -1003,7 +1003,7 @@
         </div>
 
         <fieldset class="huelle" disabled={beschaeftigt} aria-busy={beschaeftigt}>
-            <nav class="unterreiter" aria-label="Verwaltungsbereich">
+            <nav class="hm-reiter unterreiter" aria-label="Verwaltungsbereich">
                 <button
                     class:aktiv={bereich === 'panels'}
                     aria-pressed={bereich === 'panels'}
@@ -1031,7 +1031,7 @@
 
                     <div class="titelzeile">
                         <h2>{panel.name}</h2>
-                        <span class="etikett">ID {panel.id} · {panel.open} offen · {panel.total} gesamt</span>
+                        <span class="etikett ar-zahl">Nr. {panel.id}, {panel.open} offen von {panel.total}</span>
                     </div>
                     <p class="leise">
                         Einstellungen wirken beim nächsten Ticket. Nur „Aktiv“ ändert auch
@@ -1164,7 +1164,7 @@
                                     {#each gruppe.ids as id (id)}
                                         {@const r = rolle(id, rollen)}
                                         <li class="rollenchip" class:geloescht={!r}>
-                                            <span class="punkt" style="background: {rollenFarbe(r)}"></span>
+                                            <span class="punkt" style:background={rollenFarbe(r)}></span>
                                             <span>{r ? r.name : `gelöschte Rolle (${id})`}</span>
                                             <button
                                                 class="chip-weg"
@@ -1238,7 +1238,7 @@
                                         <p class="dc-text">{@html discordText(platzhalterErsetzen(entwurf.WILLKOMMENSTEXT, panel.name))}</p>
                                     {/if}
                                     {#if entwurf.EMBED_TITEL || entwurf.EMBED_TEXT}
-                                        <div class="dc-embed" style="border-left-color: {farbeHex(daten.config.ticket_color) ?? '#1e1f22'}">
+                                        <div class="dc-embed" style:border-left-color={farbeHex(daten.config.ticket_color) ?? '#1e1f22'}>
                                             {#if entwurf.EMBED_TITEL}
                                                 <p class="dc-titel">{platzhalterErsetzen(entwurf.EMBED_TITEL, panel.name)}</p>
                                             {/if}
@@ -1384,12 +1384,12 @@
                                                 · {p.fragen.length} {p.fragen.length === 1 ? 'Frage' : 'Fragen'}
                                             </span>
                                         </span>
-                                        <span class="zahlen mono"><b>{p.open}</b> / {p.total}</span>
+                                        <span class="zahlen ar-zahl"><b>{p.open}</b> von {p.total}</span>
                                     </button>
                                 </li>
                             {/each}
                         </ul>
-                        <p class="hilfe">Zahlen: offene / alle Tickets des Panels.</p>
+                        <p class="hilfe">Zahlen: offene von allen Tickets des Panels.</p>
                     {/if}
                 {/if}
 
@@ -1402,7 +1402,8 @@
 
                     <div class="titelzeile">
                         <h2>Menü in #{menu.channel_name ?? menu.channel_id}</h2>
-                        <span class="etikett">ID {menu.id} · {menu.posted ? 'gepostet' : 'nicht gepostet'}</span>
+                        <span class="etikett ar-zahl">Nr. {menu.id}</span>
+                        <span class="ar-gravur" class:stark={menu.posted}>{menu.posted ? 'gepostet' : 'nicht gepostet'}</span>
                     </div>
 
                     {#if istUngeglichen(menu, ungeglichen)}
@@ -1439,8 +1440,8 @@
                                     <p class="hilfe">Umziehen löscht die gepostete Nachricht im alten Kanal.</p>
                                 {/if}
                                 <div class="umschalter" role="group" aria-label="Stil">
-                                    <button class:aktiv={menu.style === 'knoepfe'} aria-pressed={menu.style === 'knoepfe'} on:click={() => menuStil('knoepfe')}>Knöpfe</button>
-                                    <button class:aktiv={menu.style === 'dropdown'} aria-pressed={menu.style === 'dropdown'} on:click={() => menuStil('dropdown')}>Dropdown</button>
+                                    <button class="ar-wahl" aria-pressed={menu.style === 'knoepfe'} on:click={() => menuStil('knoepfe')}>Knöpfe{#if menu.style === 'knoepfe'}{@render haken()}{/if}</button>
+                                    <button class="ar-wahl" aria-pressed={menu.style === 'dropdown'} on:click={() => menuStil('dropdown')}>Dropdown{#if menu.style === 'dropdown'}{@render haken()}{/if}</button>
                                 </div>
                             </section>
 
@@ -1560,7 +1561,7 @@
                             <section class="block klebend">
                                 <h3>Vorschau</h3>
                                 <div class="discord-vorschau">
-                                    <div class="dc-embed" style="border-left-color: {vorschauFarbe}">
+                                    <div class="dc-embed" style:border-left-color={vorschauFarbe}>
                                         {#if menuText.titel}
                                             <p class="dc-titel">{menuText.titel}</p>
                                         {/if}
@@ -1576,7 +1577,7 @@
                                             <div class="dc-reihe">
                                                 {#each reihe as e (e.panel_id)}
                                                     {@const ent = eintraege[e.panel_id]}
-                                                    <span class="dc-knopf" style="background: {KNOPFFARBEN[ent?.knopfstil ?? 2]}">
+                                                    <span class="dc-knopf" style:background={KNOPFFARBEN[ent?.knopfstil ?? 2]}>
                                                         {#if ent?.emoji}<span class="dc-emoji">{emojiText(ent.emoji)}</span>{/if}
                                                         {ent?.label || panelName(e.panel_id, daten.panels)}
                                                     </span>
@@ -1769,11 +1770,17 @@
     {/if}
 </div>
 
+{#snippet haken()}<svg class="haken" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>{/snippet}
+
 <style>
+    /* Vereinsheim (Lauf vereinsheim-rest, Teil arbeit): Abschnitte als Holzflächen, Felder eingelassen,
+       Beschriftung über dem Feld, Zähler und Zahlen in Vollkorn mit gleich breiten Ziffern. Logik unverändert. */
     .verwaltung {
-        --warn: var(--eis);
-        --gefahr: #ff8a7a;
+        --warn: var(--text);
+        /* Ziegelrot im Holzton (Text 7:1 auf Holz) */
+        --gefahr: #eb9a85;
         color: inherit;
+        font-size: var(--h-s);
     }
 
     .huelle {
@@ -1803,7 +1810,7 @@
         background: var(--fl);
         box-shadow:
             0 0 0 1px var(--linie),
-            0 12px 32px rgba(0, 0, 0, 0.45);
+            0 12px 32px rgb(10 7 4 / 0.5);
         animation: hinweis-rein 200ms var(--ease);
     }
     @keyframes hinweis-rein {
@@ -1823,15 +1830,17 @@
     }
     .bestaetigung {
         box-shadow:
-            inset 0 0 0 1px var(--eis),
-            0 12px 32px rgba(0, 0, 0, 0.45) !important;
-        color: var(--eis);
-        font-size: 0.9375rem;
+            inset 0 0 0 1px var(--gold-linie),
+            0 12px 32px rgb(10 7 4 / 0.5) !important;
+        background: var(--holz-tafel) !important;
+        color: var(--text);
+        font-size: var(--h-s);
+        font-weight: 700;
     }
     .meldungen .fehler {
         box-shadow:
-            inset 0 0 0 1px var(--gefahr),
-            0 12px 32px rgba(0, 0, 0, 0.45) !important;
+            inset 0 0 0 1px #d9705a,
+            0 12px 32px rgb(10 7 4 / 0.5) !important;
     }
 
     /* Gesperrt wird sofort (kein Doppelklick), sichtbar ausgegraut erst nach 300 ms –
@@ -1858,38 +1867,16 @@
         padding: 12px 16px;
         margin-bottom: 24px;
         border-radius: var(--radius);
-        box-shadow: inset 0 0 0 1px var(--eis);
-        color: var(--eis);
+        background: var(--messing-grund);
+        box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.3);
+        color: var(--text);
+        font-weight: 700;
     }
 
     /* --- Unterreiter (wie .reiter, nur ohne Seitenrand) -------------- */
+    /* Unterreiter: Grundstil .hm-reiter (Text mit Messing-Unterstrich), hier nur der Abstand */
     .unterreiter {
-        display: flex;
-        gap: 8px;
-        overflow-x: auto;
-        white-space: nowrap;
-        scrollbar-width: thin;
-        border-bottom: 1px solid var(--linie);
-        margin-bottom: 32px;
-    }
-    .unterreiter button {
-        flex: none;
-        min-height: 48px;
-        padding: 0 12px;
-        border-bottom: 2px solid transparent;
-        margin-bottom: -1px;
-        color: var(--leise);
-        font-size: 0.9375rem;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-    }
-    .unterreiter button:hover {
-        color: var(--text);
-    }
-    .unterreiter button.aktiv {
-        color: var(--text);
-        border-bottom-color: var(--akzent);
+        margin-bottom: 24px;
     }
 
     /* --- Überschriften ----------------------------------------------- */
@@ -1902,20 +1889,23 @@
         margin-bottom: 16px;
     }
     .titelzeile h2 {
-        font-size: var(--t-xl);
-        font-weight: 600;
-        letter-spacing: -0.02em;
-        line-height: 1.1;
+        font-size: var(--h-m);
+        font-weight: 700;
+        line-height: 1.2;
         overflow-wrap: anywhere;
     }
+    /* Jeder Abschnitt ein Brett (Holzfläche mit Haarlinie), keine schwebende Karte */
     .block {
-        padding: 32px 0 24px;
-        border-top: 1px solid var(--linie);
+        margin-top: 16px;
+        padding: 24px;
+        border-radius: var(--radius);
+        background: var(--fl);
+        box-shadow: inset 0 0 0 1px var(--linie);
     }
     .block h3 {
         margin: 0 0 12px;
-        font-size: var(--t-l);
-        font-weight: 600;
+        font-size: var(--h-m);
+        font-weight: 700;
     }
     .klebend {
         position: sticky;
@@ -1923,40 +1913,50 @@
     }
 
     .etikett {
-        font-size: var(--t-s);
+        font-size: var(--h-s);
         color: var(--leise);
-    }
-    .zaehler,
-    .zahl-etikett {
-        font-family: Mono, monospace;
     }
     .zaehler {
         margin-left: 8px;
-        font-size: 0.75rem;
+        font-size: var(--h-s);
         color: var(--leise);
+        font-variant-numeric: tabular-nums;
     }
     .zaehler.ueber {
         color: var(--gefahr);
+        font-weight: 700;
     }
+    /* „n offen“ / „nicht abgeglichen“: Gravur (Zustand, nicht antippbar) */
     .zahl-etikett {
-        font-size: 0.75rem;
-        color: var(--eis);
+        display: inline-flex;
+        align-items: center;
+        min-height: 26px;
+        padding: 0 8px;
+        border-radius: 4px;
+        background: var(--messing-grund);
+        box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.3);
+        color: var(--text);
+        font-size: var(--h-s);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
     }
     code {
         font-family: Mono, monospace;
         font-size: 0.85em;
-        color: var(--eis);
+        color: var(--text);
     }
     .leise {
         margin: 8px 0;
-        font-size: 0.9375rem;
+        font-size: var(--h-s);
         line-height: 1.5;
     }
     .hilfe {
         color: var(--leise);
         line-height: 1.5;
-        font-size: 0.8125rem;
+        font-size: var(--h-s);
         margin: 4px 0 8px;
+        max-width: 70ch;
     }
     .feld .hilfe {
         margin: 0;
@@ -2004,18 +2004,7 @@
         gap: 8px;
         margin-top: 16px;
     }
-    .umschalter button {
-        min-height: 44px;
-        padding: 0 20px;
-        border-radius: 999px;
-        box-shadow: inset 0 0 0 1px var(--rahmen);
-        color: var(--leise);
-    }
-    .umschalter button.aktiv {
-        color: var(--text);
-        box-shadow: inset 0 0 0 2px var(--akzent);
-        background: rgba(0, 207, 255, 0.06);
-    }
+    /* Umschalter: .ar-wahl (Messingrahmen + Haken), wie die Serverwahl */
 
     /* --- Formularfelder (Stil .feld: Beschriftung klein, Wert groß, Haarlinie) */
     .raster {
@@ -2037,6 +2026,8 @@
         flex-direction: column;
         gap: 4px;
         min-width: 0;
+        padding: 8px 0;
+        border: 0;
     }
     .wachsen {
         flex: 1;
@@ -2057,23 +2048,32 @@
     .reihe :global(.feld) {
         padding-block: 8px;
     }
+    /* Felder ins Holz eingelassen: dunkler Grund, Haarlinie, Fokus in Messing */
     .feld input[type='text'],
     .feld input[type='number'],
-    .feld textarea {
-        font-size: 1.0625rem;
-    }
+    .feld textarea,
     .feld select,
     .reihe > select {
         min-height: 44px;
         padding: 8px 12px;
         border-radius: var(--radius);
         border: 0;
-        box-shadow: inset 0 0 0 1px var(--rahmen);
-        background: var(--fl);
+        box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.2);
+        background: var(--messing-grund);
         color: var(--text);
         font: inherit;
-        font-size: 0.9375rem;
+        font-size: var(--h-s);
         width: 100%;
+        outline: none;
+    }
+    .feld input:focus-visible,
+    .feld textarea:focus-visible,
+    .feld select:focus-visible,
+    .reihe > select:focus-visible {
+        box-shadow: inset 0 0 0 2px var(--akzent);
+    }
+    .feld:focus-within {
+        border-color: transparent;
     }
     .reihe > select {
         flex: 1;
@@ -2082,7 +2082,7 @@
     }
     select option,
     select optgroup {
-        background: var(--fl);
+        background: var(--messing-grund);
         color: var(--text);
     }
     .feld textarea {
@@ -2103,17 +2103,32 @@
         padding: 4px;
         border-radius: var(--radius);
         border: 0;
-        box-shadow: inset 0 0 0 1px var(--rahmen);
-        background: var(--fl);
+        box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.2);
+        background: var(--messing-grund);
         cursor: pointer;
     }
 
     /* --- Listen mit Haarlinien (.liste kommt aus dem Grundstil) ------ */
+    /* Listen (Panels, Menüs, Sperrliste) liegen auf einem Brett, Zeilen mit Haarlinien */
     .liste {
         list-style: none;
+        padding: 4px 24px;
+        border: 0;
+        border-radius: var(--radius);
+        background: var(--fl);
+        box-shadow: inset 0 0 0 1px var(--linie);
+    }
+    .block .liste {
+        padding: 0;
+        background: none;
+        box-shadow: none;
+        border-top: 1px solid var(--linie);
     }
     .liste > li {
         border-bottom: 1px solid var(--linie);
+    }
+    .liste > li:last-child {
+        border-bottom: 0;
     }
     .zeilenknopf,
     .sperre {
@@ -2123,9 +2138,9 @@
         gap: 16px;
         width: 100%;
         min-height: 56px;
-        padding: 12px 12px;
-        margin: 0 -12px;
-        width: calc(100% + 24px);
+        padding: 12px 8px;
+        margin: 0 -8px;
+        width: calc(100% + 16px);
     }
     .zeilenknopf {
         text-align: left;
@@ -2133,7 +2148,11 @@
         transition: background var(--t-base) var(--ease);
     }
     .zeilenknopf:hover {
-        background: rgba(255, 255, 255, 0.04);
+        background: rgb(242 233 216 / 0.04);
+    }
+    .zeilenknopf .name {
+        font-size: var(--h-m);
+        line-height: 1.25;
     }
     .zeilenknopf.still {
         opacity: 0.55;
@@ -2145,11 +2164,11 @@
         min-width: 0;
     }
     .name {
-        font-weight: 600;
+        font-weight: 700;
     }
     .auszug {
         color: var(--leise);
-        font-size: 0.875rem;
+        font-size: var(--h-s);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -2160,8 +2179,8 @@
         white-space: nowrap;
     }
     .zahlen b {
-        color: var(--eis);
-        font-weight: 400;
+        color: var(--text);
+        font-weight: 700;
     }
 
     /* --- Rollen ------------------------------------------------------ */
@@ -2181,9 +2200,10 @@
         align-items: center;
         gap: 8px;
         padding-left: 12px;
-        box-shadow: inset 0 0 0 1px var(--linie);
+        background: var(--messing-grund);
+        box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.14);
         border-radius: 999px;
-        font-size: 0.9375rem;
+        font-size: var(--h-s);
     }
     .rollenchip.geloescht {
         color: var(--leise);
@@ -2342,6 +2362,19 @@
         }
         .klebend {
             position: static;
+        }
+    }
+    @media (max-width: 700px) {
+        .block {
+            padding: 16px;
+            margin-inline: calc(var(--rand) * -0.5);
+        }
+        .liste {
+            padding: 0 16px;
+            margin-inline: calc(var(--rand) * -0.5);
+        }
+        .block .liste {
+            margin-inline: 0;
         }
     }
     @media (max-width: 560px) {

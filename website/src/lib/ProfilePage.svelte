@@ -5,6 +5,7 @@
     import Skelett from './Skelett.svelte';
     import type { GameType } from './auth';
     import { getClanBadgeUrl } from './clanDisplay';
+    import './heim/arbeit.css';
 
     export let theme: 'dark' | 'light' = 'dark';
     export let apiBaseUrl: string = '';
@@ -164,6 +165,43 @@
 
     type Kennzahl = { label: string; wert: string; gefahr?: boolean };
 
+    // Supercell liefert Rollen mal englisch klein (leader), mal als Konstante (ELDER) – auf Deutsch anzeigen
+    const ROLLEN: Record<string, string> = {
+        leader: 'Anführer',
+        coleader: 'Vize-Anführer',
+        co_leader: 'Vize-Anführer',
+        admin: 'Ältester',
+        elder: 'Ältester',
+        member: 'Mitglied',
+    };
+    function rollenName(r: string): string {
+        return ROLLEN[r.toLowerCase()] ?? r;
+    }
+
+    // Wie viele Accounts kommen? Fürs eigene Profil weiß das die Anmeldung schon (linked_*), dann hat der
+    // Platzhalter genau so viele Zeilen wie die echte Liste und unten springt nichts. Fremde Profile: zwei.
+    function erwartet(game: GameType): number {
+        if (viewUserId || !$user) return 2;
+        const l =
+            game === 'coc'
+                ? $user.linked_players
+                : game === 'cr'
+                  ? $user.linked_cr_players
+                  : $user.linked_bs_players;
+        return Array.isArray(l) ? l.length : 2;
+    }
+    const KENNZAHL_ZAHL: Record<GameType, number> = { coc: 3, cr: 5, bs: 3 };
+
+    function zusammenfassung(coc: number, cr: number, bs: number): string {
+        const teile: string[] = [];
+        const n = (z: number, spiel: string) =>
+            `${z === 0 ? 'keiner' : z} in ${spiel}`;
+        teile.push(n(coc, 'Clash of Clans'));
+        teile.push(n(cr, 'Clash Royale'));
+        teile.push(n(bs, 'Brawl Stars'));
+        return teile.join(', ');
+    }
+
     const spiele: { key: GameType; titel: string; leer: string }[] = [
         { key: 'coc', titel: 'Clash of Clans', leer: 'Clash-of-Clans-Accounts' },
         { key: 'cr', titel: 'Clash Royale', leer: 'Clash-Royale-Accounts' },
@@ -252,20 +290,32 @@
     }
 </script>
 
-<div class="profil">
+<div class="hm-seite ar-flaeche profil">
     {#if $loading || (viewUserId && !viewedUser && !accountsError && !userError)}
         <!-- Platzhalter in der Form des Profils: Bild + Name, darunter Accounts -->
-        <section class="profilkopf skelett" aria-hidden="true">
-            <span class="sk rund sk-avatar"></span>
-            <div class="wer"><span class="sk sk-name"></span><span class="sk sk-unter"></span></div>
+        <section class="hm-kopf ar-kopf profilkopf skelett" aria-hidden="true">
+            <div class="wer-zeile">
+                <span class="sk rund sk-avatar"></span>
+                <div class="wer"><span class="sk sk-name"></span><span class="sk sk-unter"></span></div>
+            </div>
         </section>
-        <section class="abschnitt spiel"><Skelett anzahl={2} hoch titel="Profil wird geladen" /></section>
+        {#each spiele as spiel (spiel.key)}
+            <section class="hm-brett spiel">
+                <div class="ar-brett-kopf"><h2 class="hm-zwischen">{spiel.titel}</h2></div>
+                <div class="konten skelett" aria-hidden="true">
+                    {#each Array(erwartet(spiel.key)) as _}
+                        {@render kontoPlatz(spiel.key)}
+                    {/each}
+                </div>
+            </section>
+        {/each}
+        <span class="nur-vorleser" role="status">Profil wird geladen …</span>
     {:else if !displayUser}
-        <section class="seitenkopf">
-            <h1 class="d">
+        <section class="hm-kopf ar-kopf">
+            <h1 class="hm-titel mittel">
                 {isViewingOthers ? 'Nicht gefunden' : 'Nicht angemeldet'}
             </h1>
-            <p class="neben">
+            <p class="hm-satz">
                 {isViewingOthers
                     ? userError ||
                       'Der angeforderte Benutzer konnte nicht gefunden werden.'
@@ -281,30 +331,44 @@
                 : null,
             displayUser.is_admin ? 'Admin' : null,
         ].filter(Boolean)}
-        <section class="profilkopf">
-            {#if displayUser.avatar}
-                <img src={displayUser.avatar} alt="" class="avatar" width="72" height="72" />
-            {:else}
-                <span class="avatar platzhalter" aria-hidden="true"
-                    >{anzeigename.charAt(0).toUpperCase()}</span
-                >
-            {/if}
-            <div class="wer">
-                <h1 class="d">{anzeigename}</h1>
-                <p class="unter">
-                    <span class="mono">@{displayUser.username}</span>
-                    {#if rollen.length}<span class="rolle">{rollen.join(', ')}</span>{/if}
-                </p>
-                {#if isViewingOthers}
-                    <p class="unter admin-hinweis">
-                        Admin-Ansicht: Du betrachtest das Profil eines anderen Mitglieds.
-                    </p>
+        <section class="hm-kopf ar-kopf profilkopf">
+            <div class="wer-zeile">
+                {#if displayUser.avatar}
+                    <img src={displayUser.avatar} alt="" class="avatar" width="72" height="72" />
+                {:else}
+                    <span class="avatar platzhalter" aria-hidden="true"
+                        >{anzeigename.charAt(0).toUpperCase()}</span
+                    >
                 {/if}
+                <div class="wer">
+                    <h1 class="hm-titel mittel">{anzeigename}</h1>
+                    <p class="unter">
+                        <span class="mono">@{displayUser.username}</span>
+                        {#if rollen.length}<span class="rolle">{rollen.join(', ')}</span>{/if}
+                    </p>
+                </div>
+            </div>
+            <div class="hm-satz">
+                {#if isViewingOthers}
+                    <p class="admin-hinweis">Admin-Ansicht: Du siehst das Profil eines anderen Mitglieds.</p>
+                {/if}
+                <p>
+                    Verknüpfte Accounts:
+                    {#if !accountsLoading && hasInitialFetched && !accountsError}
+                        {zusammenfassung(cocPlayerAccounts.length, crPlayerAccounts.length, bsPlayerAccounts.length)}.
+                    {:else if !viewUserId && $user}
+                        <!-- eigene Zahlen kennt die Anmeldung schon: gleicher Satz, nichts bricht um -->
+                        {zusammenfassung(erwartet('coc'), erwartet('cr'), erwartet('bs'))}.
+                    {:else}
+                        <span class="ar-platz"></span> in Clash of Clans, <span class="ar-platz"></span> in Clash Royale, <span class="ar-platz"></span> in Brawl Stars.
+                    {/if}
+                    Antippen zeigt Details und Kickpunkte.
+                </p>
             </div>
         </section>
 
         {#if accountsError}
-            <div class="rand-x">
+            <div class="hm-brett">
                 <p class="fehler" role="alert">{accountsError}</p>
                 <button on:click={fetchPlayerAccounts} class="knopf zweit klein"
                     >Erneut versuchen</button
@@ -318,11 +382,11 @@
                     crPlayerAccounts,
                     bsPlayerAccounts,
                 )}
-                <section class="abschnitt spiel">
-                    <div class="abschnitt-kopf">
-                        <h2>{spiel.titel}</h2>
+                <section class="hm-brett spiel">
+                    <div class="ar-brett-kopf">
+                        <h2 class="hm-zwischen">{spiel.titel}</h2>
                         {#if !accountsLoading && hasInitialFetched}
-                            <span class="unter"
+                            <span class="ar-zahl"
                                 >{liste.length}
                                 {liste.length === 1 ? 'Account' : 'Accounts'}</span
                             >
@@ -330,13 +394,18 @@
                     </div>
 
                     {#if accountsLoading || !hasInitialFetched}
-                        <Skelett anzahl={2} hoch titel="Accounts werden geladen" />
+                        <div class="konten skelett" role="status" aria-busy="true">
+                            <span class="nur-vorleser">Accounts werden geladen …</span>
+                            {#each Array(erwartet(spiel.key)) as _}
+                                {@render kontoPlatz(spiel.key)}
+                            {/each}
+                        </div>
                     {:else if liste.length === 0}
-                        <p class="hinweis">
+                        <p class="hm-leer">
                             Keine {spiel.leer} verknüpft. Verknüpfen kannst du sie auf unserem Discord-Server.
                         </p>
                     {:else}
-                        <div class="liste">
+                        <div class="konten">
                             {#each liste as player (player.tag)}
                                 {@const icon = iconVon(player, spiel.key)}
                                 {@const rolle = rolleVon(player, spiel.key)}
@@ -357,7 +426,7 @@
                                                 height="40"
                                             />
                                         {:else if spiel.key === 'cr'}
-                                            <span class="konto-icon text unter"
+                                            <span class="konto-icon text"
                                                 >{player.arena
                                                     ? ''
                                                     : `Lvl ${player.expLevel || '?'}`}</span
@@ -369,7 +438,7 @@
                                             <span class="name">{player.nameDB || player.name}</span>
                                             <span class="unter">
                                                 <span class="mono">{player.tag}</span>
-                                                {#if rolle}<span class="rolle">{rolle}</span>{/if}
+                                                {#if rolle}<span class="rolle">{rollenName(rolle)}</span>{/if}
                                                 {#if spiel.key === 'cr' && player.arena}
                                                     <span class="rolle"
                                                         >{player.arena.name ||
@@ -378,31 +447,31 @@
                                                 {/if}
                                             </span>
                                         </span>
-                                        <svg class="pf" viewBox="0 0 16 16" aria-hidden="true"
-                                            ><path
-                                                d="M3 8h10M9 4l4 4-4 4"
-                                                stroke="currentColor"
-                                                stroke-width="1.6"
-                                                fill="none"
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                            /></svg
-                                        >
                                     </div>
 
                                     <dl class="kennzahlen">
                                         {#each kennzahlen(player, spiel.key) as k}
                                             <div>
-                                                <dt class="unter">{k.label}</dt>
-                                                <dd class="mono" class:gefahr={k.gefahr}>{k.wert}</dd>
+                                                <dt>{k.label}</dt>
+                                                <dd class="ar-zahl" class:gefahr={k.gefahr}>{k.wert}{#if k.gefahr}<span class="voll"> voll</span>{/if}</dd>
                                             </div>
                                         {/each}
                                     </dl>
+                                    <svg class="pf" viewBox="0 0 16 16" aria-hidden="true"
+                                        ><path
+                                            d="M3 8h10M9 4l4 4-4 4"
+                                            stroke="currentColor"
+                                            stroke-width="1.6"
+                                            fill="none"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                        /></svg
+                                    >
 
                                     <ul class="clanzeilen">
                                         {#each clans(player, spiel.key) as c}
                                             <li>
-                                                <span class="unter">{c.label}</span>
+                                                <span class="etikett">{c.label}</span>
                                                 {#if c.obj && getClanBadgeUrl(c.obj)}
                                                     <img
                                                         src={getClanBadgeUrl(c.obj)}
@@ -419,12 +488,12 @@
 
                                     {#if player.activeKickpoints && player.activeKickpoints.length > 0}
                                         <div class="kp-liste">
-                                            <span class="unter">Aktive Kickpunkte</span>
+                                            <span class="etikett">Aktive Kickpunkte</span>
                                             {#each player.activeKickpoints as kp}
                                                 <div class="kp-zeile">
-                                                    <span class="mono">+{kp.amount}</span>
+                                                    <span class="ar-zahl">+{kp.amount}</span>
                                                     <span>{kp.description}</span>
-                                                    <span class="mono leise"
+                                                    <span class="ar-zahl leise"
                                                         >{new Date(kp.date).toLocaleDateString('de-DE')}</span
                                                     >
                                                 </div>
@@ -441,6 +510,26 @@
     {/if}
 </div>
 
+{#snippet kontoPlatz(game: GameType)}
+    <!-- dieselben Klassen wie eine echte Account-Zeile, damit die Höhe stimmt -->
+    <div class="konto platz">
+        <div class="konto-kopf">
+            <span class="sk rund konto-icon"></span>
+            <span class="wer">
+                <span class="name"><span class="sk sk-zeile breit"></span></span>
+                <span class="unter"><span class="sk sk-zeile"></span></span>
+            </span>
+        </div>
+        <dl class="kennzahlen">
+            {#each Array(KENNZAHL_ZAHL[game]) as _}
+                <div><dt><span class="sk sk-zeile kurz"></span></dt><dd><span class="sk sk-zeile kurz"></span></dd></div>
+            {/each}
+        </dl>
+        <span class="pf"></span>
+        <ul class="clanzeilen"><li><span class="sk sk-zeile breit"></span></li></ul>
+    </div>
+{/snippet}
+
 <PlayerDetailModal
     isOpen={!!selectedPlayer}
     player={selectedPlayer}
@@ -454,29 +543,40 @@
 />
 
 <style>
+    /* Kopf: Bild + Name links, Satz mit den Zahlen rechts */
+    .wer-zeile {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        min-width: 0;
+    }
+    .profilkopf .wer {
+        min-width: 0;
+    }
+    .profilkopf h1 {
+        overflow-wrap: anywhere;
+        margin-bottom: 8px;
+    }
+    .profilkopf .hm-satz p + p {
+        margin-top: 8px;
+    }
+    .admin-hinweis {
+        color: var(--text);
+        font-weight: 700;
+    }
     .sk-avatar {
         width: 72px;
         height: 72px;
         flex: none;
     }
     .sk-name {
-        height: 40px;
-        width: min(280px, 60vw);
-        margin-bottom: 10px;
+        height: 48px;
+        width: min(280px, 50vw);
+        margin-bottom: 12px;
     }
     .sk-unter {
         height: 14px;
         width: 140px;
-    }
-    .rand-x {
-        padding: 32px var(--rand) 0;
-    }
-    .profilkopf {
-        display: flex;
-        align-items: center;
-        gap: 24px;
-        padding: 48px var(--rand) 32px;
-        border-bottom: 1px solid var(--linie);
     }
     .avatar {
         width: 72px;
@@ -484,71 +584,65 @@
         border-radius: 50%;
         object-fit: cover;
         flex: none;
+        box-shadow: 0 0 0 1px var(--linie);
     }
     .avatar.platzhalter {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         background: var(--fl);
-        box-shadow: inset 0 0 0 1px var(--linie);
-        font-size: var(--t-xl);
-        font-weight: 600;
+        font-size: var(--h-m);
+        font-weight: 700;
     }
-    .profilkopf .wer {
-        min-width: 0;
-    }
-    .profilkopf h1 {
-        font-size: clamp(2rem, 5vw, 3.25rem);
-        overflow-wrap: anywhere;
-        margin-bottom: 8px;
+    .unter {
+        font-size: var(--h-s);
+        color: var(--leise);
     }
     .unter .rolle {
         margin-left: 12px;
     }
-    .admin-hinweis {
-        margin-top: 8px;
-        color: var(--eis);
+
+    /* Ein Brett je Spiel; die Accounts als dichte Zeilen mit Haarlinien */
+    .spiel + .spiel {
+        margin-top: 24px;
     }
-    .spiel {
-        padding-top: 48px;
-        padding-bottom: 48px;
-    }
-    .spiel :global(.abschnitt-kopf) {
-        margin-bottom: 16px;
-    }
-    .spiel :global(.abschnitt-kopf h2) {
-        font-size: var(--t-xl);
-        letter-spacing: -0.02em;
+    .konten {
+        border-top: 1px solid var(--linie);
     }
     .konto {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto 16px;
         grid-template-areas:
-            'kopf kennzahlen'
-            'clans clans'
-            'kp kp';
-        gap: 12px 32px;
+            'kopf kennzahlen pf'
+            'clans clans clans'
+            'kp kp kp';
+        gap: 8px 32px;
         align-items: center;
-        padding: 16px 12px;
-        margin: 0 -12px;
+        padding: 14px 8px;
+        margin: 0 -8px;
         border-bottom: 1px solid var(--linie);
         border-radius: var(--radius);
         cursor: pointer;
-        transition: background var(--t-base) var(--ease);
     }
-    .konto:hover {
-        background: rgba(255, 255, 255, 0.03);
+    .konto:last-child {
+        border-bottom: 0;
+    }
+    .konto:hover:not(.platz) {
+        background: rgb(242 233 216 / 0.04);
     }
     .konto:hover .pf {
-        transform: translateX(3px);
         color: var(--akzent);
+    }
+    .konto.platz {
+        cursor: default;
     }
     .konto-kopf {
         grid-area: kopf;
         display: grid;
-        grid-template-columns: 40px minmax(0, 1fr) 16px;
+        grid-template-columns: 40px minmax(0, 1fr);
         gap: 16px;
         align-items: center;
+        min-width: 0;
     }
     .konto-icon {
         width: 40px;
@@ -559,6 +653,8 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        font-size: var(--h-s);
+        color: var(--leise);
     }
     .konto .wer {
         display: flex;
@@ -566,26 +662,44 @@
         min-width: 0;
     }
     .konto .name {
-        font-size: var(--t-l);
-        font-weight: 600;
-        letter-spacing: -0.02em;
+        font-size: var(--h-m);
+        font-weight: 700;
+        line-height: 1.25;
         overflow-wrap: anywhere;
     }
-    .konto .pf {
+    .konto .unter {
+        line-height: 1.5;
+    }
+    .pf {
+        grid-area: pf;
+        width: 16px;
+        height: 16px;
         color: var(--leise);
     }
     .kennzahlen {
         grid-area: kennzahlen;
         display: flex;
-        gap: 32px;
+        gap: 28px;
         text-align: right;
     }
+    .kennzahlen dt {
+        font-size: var(--h-s);
+        color: var(--leise);
+        line-height: 1.5;
+    }
     .kennzahlen dd {
-        font-size: var(--t-l);
-        line-height: 1.2;
+        font-size: var(--h-s);
+        font-weight: 700;
+        line-height: 1.5;
     }
     .kennzahlen dd.gefahr {
-        color: #ffb4a8;
+        color: #f0b3a3;
+    }
+    .voll {
+        font-weight: 400;
+    }
+    .etikett {
+        color: var(--leise);
     }
     .clanzeilen {
         grid-area: clans;
@@ -594,12 +708,14 @@
         flex-wrap: wrap;
         gap: 4px 24px;
         padding-left: 56px;
-        font-size: var(--t-s);
+        font-size: var(--h-s);
+        line-height: 1.5;
     }
     .clanzeilen li {
         display: inline-flex;
         align-items: center;
         gap: 8px;
+        min-width: 0;
     }
     .wappen {
         width: 20px;
@@ -612,35 +728,54 @@
         display: flex;
         flex-direction: column;
         gap: 4px;
-        font-size: var(--t-s);
+        font-size: var(--h-s);
     }
     .kp-zeile {
         display: grid;
-        grid-template-columns: 40px minmax(0, 1fr) auto;
+        grid-template-columns: 32px minmax(0, 1fr) auto;
         gap: 12px;
     }
+    /* Platzhalter-Zeilen: Höhe einer Textzeile, damit die Zeile so hoch wird wie eine echte */
+    .konto .sk-zeile {
+        display: inline-block;
+        height: 0.85em;
+        width: 96px;
+        vertical-align: middle;
+    }
+    .sk-zeile.breit {
+        width: 160px;
+    }
+    .sk-zeile.kurz {
+        width: 48px;
+    }
     @media (max-width: 720px) {
-        .profilkopf {
+        .wer-zeile {
             gap: 16px;
         }
-        .avatar {
+        .avatar,
+        .sk-avatar {
             width: 56px;
             height: 56px;
         }
         .konto {
-            grid-template-columns: 1fr;
-            grid-template-areas: 'kopf' 'kennzahlen' 'clans' 'kp';
+            grid-template-columns: minmax(0, 1fr) 16px;
+            grid-template-areas: 'kopf pf' 'kennzahlen kennzahlen' 'clans clans' 'kp kp';
         }
         .kennzahlen {
-            justify-content: flex-start;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             text-align: left;
-            gap: 24px;
-            flex-wrap: wrap;
+            gap: 4px 16px;
             padding-left: 56px;
         }
-        .clanzeilen,
-        .kp-liste {
-            padding-left: 56px;
+        .kennzahlen dt {
+            line-height: 1.25;
+        }
+        .kp-zeile {
+            grid-template-columns: 24px minmax(0, 1fr);
+        }
+        .kp-zeile > :last-child {
+            grid-column: 2;
         }
     }
 </style>
