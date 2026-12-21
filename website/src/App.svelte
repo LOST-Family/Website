@@ -25,21 +25,9 @@
     import Fuss from './lib/Fuss.svelte';
     import Skelett from './lib/Skelett.svelte';
 
-    // Logos
-    import lostLogo from './assets/Logos/Lost.png';
-
-    // Banners
-
-    // Assets for features
-    import kothImage from './assets/Assets/koth.png';
-    import pushEventImage from './assets/Assets/push-event.png';
-    import bigFarmImage from './assets/Assets/BIG-FARM.png';
-    import twoVtwoImage from './assets/Assets/2v2.png';
-
     // Das neue Design ist nur dunkel (DESIGN.md #14 „hell nein“); die Seiten
     // bekommen theme weiterhin, bis jede umgestellt ist.
     const theme: 'dark' | 'light' = 'dark';
-    let mounted = false;
     let currentPath = window.location.pathname;
     let lastClansPath =
         currentPath === '/my-clans'
@@ -100,7 +88,6 @@
           : '';
 
     onMount(() => {
-        mounted = true;
         fetchUser();
         checkOverrides();
         // Einmal je Sitzung: auf welchen Discord-Servern darf dieser Nutzer
@@ -189,17 +176,7 @@
 
     <main>
         {#if currentPath === '/' || currentPath === ''}
-            <Start
-                {theme}
-                {apiBaseUrl}
-                {mounted}
-                fallbackIcon={lostLogo}
-                {kothImage}
-                {pushEventImage}
-                {bigFarmImage}
-                {twoVtwoImage}
-                on:navigate={handleNavigate}
-            />
+            <Start {apiBaseUrl} on:navigate={handleNavigate} />
         {:else if currentPath === '/coc/cwl'}
             <CWLPage {theme} {apiBaseUrl} />
         {:else if currentPath === '/coc/aufstellung'}
@@ -306,7 +283,7 @@
         {/if}
 
     </main>
-<Fuss />
+<Fuss heim={currentPath === '/' || currentPath === ''} />
 
 <style>
     .sk-rand { padding: 24px var(--rand) 0; }
