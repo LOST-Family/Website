@@ -3,13 +3,12 @@ import './app.css'
 import App from './App.svelte'
 import vollkorn from './assets/schrift/Vollkorn.woff2?url'
 
-// Die Startseite („Vereinsheim“) ist ganz in Vollkorn gesetzt. Kommt die Schrift erst nach dem ersten
-// Bild, springt jede Zeile einmal (gemessen: CLS 0,08–0,19 bei langsamem Netz). Deshalb auf „/“ die Schrift
-// sofort anfordern und mit dem Einhängen kurz auf sie warten – höchstens 800 ms, danach geht es mit der
-// Ersatzschrift los. Die übrigen Seiten laden sie gar nicht (sonst toter Download + Konsolenwarnung).
+// Alle Seiten im Vereinsheim-Stil (seit 21.12.2026, Lauf vereinsheim-rest): ganz in Vollkorn gesetzt.
+// Kommt die Schrift erst nach dem ersten Bild, springt jede Zeile einmal (gemessen auf der Startseite:
+// CLS 0,08–0,19 bei langsamem Netz). Deshalb die Schrift sofort anfordern und mit dem Einhängen kurz auf
+// sie warten – höchstens 800 ms, danach geht es mit der Ersatzschrift los.
 function schriftAbwarten(): Promise<unknown> {
-  if (location.pathname !== '/') return Promise.resolve()
-  // Holz-Farben gleich vom ersten Bild an (Start.svelte setzt die Klasse sonst erst beim Einhängen)
+  // Holz-Farben vom ersten Bild an (heim.css hängt an html.heim)
   document.documentElement.classList.add('heim')
   if (!('fonts' in document)) return Promise.resolve()
   const l = document.createElement('link')

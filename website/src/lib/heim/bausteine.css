@@ -1,0 +1,295 @@
+/* Gemeinsame Materialien des Vereinsheims (Lauf vereinsheim-rest, 21.12.2026). Vorbild sind die Bauteile der
+   Startseite (CwlTafel = Holztafel + Messingschild + Filzband, Aushang = Papier, Wimpelkette = Filzwimpel).
+   Jede Seite nimmt sich, was zu ihr passt; Arbeitsflächen (Konto, Tickets, Verwaltung) bleiben ruhig:
+   dieselben Farben und Kanten, aber keine schiefen Zettel und kein Schwingen.
+   Regeln: Messing (--akzent) nur auf Antippbarem · genau ein Filzband je Bildschirm · Schatten in Holzfarbe ·
+   nur transform/opacity bewegen · alles bei „weniger Bewegung“ still. Klassen tragen das Präfix hm-, damit
+   nichts mit /stil.css (.termin, .band, .leiste, .voll …) zusammenstößt. */
+
+/* Seite: dieselbe Fluchtlinie wie Kopf und Fuß (max. 1360 px Inhalt) */
+.hm-seite {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 var(--rand);
+}
+/* Seitenkopf: großer Titel links, ein Satz aus echten Zahlen rechts (wie „LOST Family“ auf der Startseite) */
+.hm-kopf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 540px);
+  gap: 16px 64px;
+  align-items: end;
+  padding: 64px 0 40px;
+}
+.hm-kopf.schmal {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hm-titel {
+  font-size: var(--h-g);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.hm-titel.mittel {
+  font-size: clamp(2.25rem, 4.2vw, 3.5rem);
+}
+.hm-satz {
+  color: #e0d5c0;
+  max-width: 60ch;
+  text-wrap: pretty;
+}
+.hm-satz b {
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.hm-zwischen {
+  font-size: var(--h-m);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.hm-leise {
+  color: var(--leise);
+}
+.hm-zahl {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Holztafel mit dunkler Rahmenleiste, flach an der Wand */
+.hm-tafel {
+  background: var(--holz-tafel);
+  padding: 40px 48px 32px;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1px var(--gold-linie),
+    0 0 0 10px var(--holz-leiste),
+    0 0 0 11px rgb(242 233 216 / 0.1),
+    0 2px 2px 10px rgb(10 7 4 / 0.3),
+    0 24px 48px 10px rgb(10 7 4 / 0.35);
+}
+/* Ruhige Fläche für Arbeitsseiten: dasselbe Holz, nur eine Haarlinie statt Rahmenleiste */
+.hm-brett {
+  background: var(--fl);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--linie);
+  padding: 24px;
+}
+
+/* Papier (Aushang): dunkle Tinte auf hellem Grund, eigene Linien- und Linkfarbe */
+.hm-papier {
+  background: var(--papier);
+  color: var(--tinte);
+  padding: 40px 40px 24px;
+  border-radius: 2px;
+  box-shadow:
+    0 1px 1px rgb(12 8 4 / 0.3),
+    0 6px 12px rgb(12 8 4 / 0.25),
+    0 24px 48px rgb(12 8 4 / 0.3);
+  --linie: var(--papier-linie);
+  --leise: var(--tinte-leise);
+  --text: var(--tinte);
+}
+.hm-papier.schief {
+  rotate: -0.4deg;
+}
+.hm-papier a:not(.knopf),
+.hm-papierlink {
+  color: var(--papier-link);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.hm-papier :focus-visible {
+  outline-color: var(--papier-link);
+}
+.hm-papier ::selection {
+  background: var(--tinte);
+  color: var(--papier);
+}
+
+/* Messingschild: antippbar, eingelassen ins Holz */
+.hm-schild {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 16px 4px 6px;
+  border-radius: 4px;
+  background: var(--messing-grund);
+  color: var(--akzent);
+  font-weight: 700;
+  font-size: var(--h-s);
+  white-space: nowrap;
+  box-shadow:
+    inset 0 0 0 1px rgb(226 181 88 / 0.45),
+    inset 0 1px 0 rgb(0 0 0 / 0.4);
+  transition:
+    background 120ms var(--ease),
+    box-shadow 120ms var(--ease),
+    transform 100ms var(--ease);
+}
+.hm-schild.ohne-bild {
+  padding-left: 16px;
+}
+.hm-schild img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+@media (hover: hover) {
+  .hm-schild:hover {
+    background: #241b13;
+    color: var(--akzent-hell);
+    box-shadow: inset 0 0 0 1px var(--akzent);
+  }
+}
+.hm-schild:active {
+  transform: scale(0.97);
+}
+/* Gravur: dasselbe Schild, aber nicht antippbar (Text in Holzhell statt Messing) */
+.hm-gravur {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 2px 12px;
+  border-radius: 4px;
+  background: var(--messing-grund);
+  color: #d8ccb6;
+  font-size: var(--h-s);
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.14);
+}
+
+/* Filzband: das eine Abzeichen je Bildschirm */
+.hm-band {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 24px 4px 12px;
+  background: var(--filz-coc);
+  color: var(--text);
+  font-size: var(--h-s);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%);
+}
+.hm-band.cr { background: var(--filz-cr); }
+.hm-band.bs { background: var(--filz-bs); }
+
+/* Textlink in Messing */
+.hm-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--akzent);
+  font-size: var(--h-s);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.hm-link:hover {
+  color: var(--akzent-hell);
+}
+
+/* Liste mit Haarlinien (Kader, Ranglisten, Tickets) */
+.hm-liste {
+  list-style: none;
+  border-top: 1px solid var(--linie);
+}
+.hm-liste > li,
+.hm-liste > .hm-zeile {
+  border-bottom: 1px solid var(--linie);
+}
+
+/* Reiter: Text mit Messing-Unterstrich; am Handy wischbar mit weich auslaufenden Kanten */
+.hm-reiter {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--linie);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hm-reiter::-webkit-scrollbar {
+  display: none;
+}
+.hm-reiter > a,
+.hm-reiter > button {
+  flex: none;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  color: #cbbfa9;
+  font-size: var(--h-s);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+}
+.hm-reiter > a:hover,
+.hm-reiter > button:hover {
+  color: var(--text);
+}
+.hm-reiter > .aktiv,
+.hm-reiter > [aria-selected='true'],
+.hm-reiter > [aria-current='page'] {
+  color: var(--text);
+  font-weight: 700;
+  border-color: var(--akzent);
+}
+
+/* Leerer Zustand: sagt, was hier hinkommt, und führt weiter */
+.hm-leer {
+  color: var(--leise);
+  max-width: 52ch;
+  text-wrap: pretty;
+}
+
+/* Skelett in Holz (für eigene Formen; Skelett.svelte bekommt die Farbe über heim.css) */
+.hm-sk {
+  display: block;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgb(242 233 216 / 0.05) 0%, rgb(242 233 216 / 0.1) 40%, rgb(242 233 216 / 0.05) 80%) 0 0 / 300% 100%;
+  animation: skelett-schimmer 1.6s ease-in-out infinite;
+}
+.hm-papier .hm-sk {
+  background: linear-gradient(90deg, rgb(43 34 25 / 0.06) 0%, rgb(43 34 25 / 0.12) 40%, rgb(43 34 25 / 0.06) 80%) 0 0 / 300% 100%;
+}
+
+@media (max-width: 1000px) {
+  .hm-kopf {
+    grid-template-columns: 1fr;
+    padding: 40px 0 32px;
+  }
+}
+@media (max-width: 700px) {
+  .hm-tafel {
+    padding: 28px 16px 16px;
+    margin: 0 6px;
+    box-shadow:
+      inset 0 0 0 1px var(--gold-linie),
+      0 0 0 6px var(--holz-leiste),
+      0 0 0 7px rgb(242 233 216 / 0.1),
+      0 16px 32px 6px rgb(10 7 4 / 0.35);
+  }
+  .hm-papier {
+    padding: 28px 20px 16px;
+  }
+  .hm-reiter {
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-sk {
+    animation: none;
+  }
+  .hm-schild {
+    transition: none;
+  }
+}

@@ -24,6 +24,9 @@
     import AufstellungPage from './lib/AufstellungPage.svelte';
     import Fuss from './lib/Fuss.svelte';
     import Skelett from './lib/Skelett.svelte';
+    // Vereinsheim-Stil für alle Seiten (Holz, Vollkorn, Messing) und die gemeinsamen Materialien
+    import './lib/heim/heim.css';
+    import './lib/heim/bausteine.css';
 
     // Das neue Design ist nur dunkel (DESIGN.md #14 „hell nein“); die Seiten
     // bekommen theme weiterhin, bis jede umgestellt ist.
@@ -283,7 +286,7 @@
         {/if}
 
     </main>
-<Fuss heim={currentPath === '/' || currentPath === ''} />
+<Fuss />
 
 <style>
     .sk-rand { padding: 24px var(--rand) 0; }

@@ -5,7 +5,6 @@
     // LostSMP-Bestenliste. Alle Daten aus den bestehenden Quellen (heim/daten.ts), nichts erfunden.
     // Die Minecraft-Adresse steht bewusst nicht hier (Regelwerk: nur im Discord).
     import { onMount, onDestroy, createEventDispatcher } from 'svelte';
-    import './heim/heim.css';
     import Wimpelkette from './heim/Wimpelkette.svelte';
     import CwlTafel from './heim/CwlTafel.svelte';
     import Aushang from './heim/Aushang.svelte';
@@ -50,37 +49,12 @@
     $: einladung = dc?.einladung ?? EINLADUNG;
     $: zahlenDa = !laedt && dc !== null;
 
-    // ---- Kopf/Fuß in Holz, solange die Startseite steht
-    let themeAlt: string | null = null;
-    // Beim Umschalten Blau ↔ Holz keine Übergänge (sonst blendet der Kopf über und der Knopf blitzt kurz cyan)
-    function ohneUebergang(f: () => void) {
-        const h = document.documentElement;
-        h.classList.add('ohne-uebergang');
-        f();
-        void h.offsetHeight;
-        requestAnimationFrame(() => requestAnimationFrame(() => h.classList.remove('ohne-uebergang')));
-    }
-    function heimAn() {
-        ohneUebergang(() => document.documentElement.classList.add('heim'));
-        const m = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-        if (m) {
-            themeAlt = m.content;
-            m.content = '#1c1712';
-        }
-    }
-    function heimAus() {
-        ohneUebergang(() => document.documentElement.classList.remove('heim'));
-        const m = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-        if (m && themeAlt) m.content = themeAlt;
-    }
-
     // ---- Mitlaufender Bewerben-Knopf am Handy, sobald der obere aus dem Bild ist
     let bewerbenKnopf: HTMLAnchorElement;
     let leisteAn = false;
     let beobachter: IntersectionObserver | null = null;
 
     onMount(() => {
-        heimAn();
         const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
         let schonGeweht = false;
         try {
@@ -117,7 +91,6 @@
     });
     onDestroy(() => {
         beobachter?.disconnect();
-        if (typeof document !== 'undefined') heimAus();
     });
 </script>
 

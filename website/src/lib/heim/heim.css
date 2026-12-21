@@ -1,9 +1,9 @@
-/* Startseite „Vereinsheim“ (21.12.2026, Lauf startseite3; Entwurf B2 aus startseite2).
+/* Vereinsheim-Stil (21.12.2026; Startseite Lauf startseite3, übrige Seiten Lauf vereinsheim-rest).
    Holzton statt Dunkelblau, eine Schrift (Vollkorn, selbst gehostet, SIL OFL 1.1 – Lizenz in
    src/assets/schrift/OFL-Vollkorn.txt und unter /lizenzen/OFL-Vollkorn.txt), Messing nur auf Antippbarem.
-   Gilt nur, solange die Startseite steht: Start.svelte setzt <html class="heim"> und nimmt es beim
-   Verlassen wieder weg. Kopf und Fuß bleiben dieselben Bauteile, sie bekommen hier nur die Farben,
-   die Schrift und (Fuß) einen eigenen Text – die übrigen Seiten bleiben unberührt. */
+   Gilt für die ganze SPA: main.ts setzt <html class="heim"> vor dem ersten Bild. Die Grundklassen kommen
+   weiter aus /stil.css (gemeinsam mit den statischen Seiten); hier stehen Farben, Schrift und die Stellen,
+   an denen /stil.css noch Blau fest eingetragen hat. Materialien (Tafel, Papier, Messing, Filz) in bausteine.css. */
 
 @font-face {
   font-family: Vollkorn;
@@ -40,6 +40,29 @@ html.heim {
   --h-s: 1rem;
   --h-m: 1.1875rem;
   --h-g: clamp(2.5rem, 5.6vw, 4.75rem);
+  /* Die Skala aus /stil.css auf Vollkorn umgelegt (die Seiten benutzen sie weiter) */
+  --t-s: 1rem;
+  --t-m: 1.1875rem;
+  --t-l: 1.1875rem;
+  --t-xl: 1.5rem;
+  --t-zahl: 2.25rem;
+  --t-h2: clamp(2.25rem, 4.2vw, 3.5rem);
+  --t-h1: var(--h-g);
+  /* Ein Radius für Holz, Papier und Messing (Knöpfe bleiben Pillen) */
+  --radius: 4px;
+  --papier: #efe5d0;
+  --tinte: #2b2219;
+  --tinte-leise: #5f5244;
+  --papier-linie: rgb(43 34 25 / 0.16);
+  --papier-link: #7a4a12;
+  --holz-tafel: #2a2019;
+  --holz-leiste: #120e0a;
+  --gold-linie: rgb(226 181 88 / 0.22);
+  --messing-grund: #1b1510;
+  --filz-coc: #6b2a2c;
+  --filz-cr: #2c4a32;
+  --filz-bs: #6e5420;
+  --filz-voll: #3a332c;
   background: var(--bg);
 }
 html.heim body {
@@ -111,21 +134,84 @@ html.heim .fuss .wort {
 
 /* Am Handy läuft unten der Bewerben-Knopf mit; der Fuß bekommt Platz, damit nichts darunter verschwindet */
 @media (max-width: 1000px) {
-  html.heim .fuss {
+  html.heim:has(.heim-leiste) .fuss {
     padding-bottom: 96px;
   }
 }
 
-/* Kurz beim Umschalten (Start.svelte): nichts überblenden */
-html.ohne-uebergang *,
-html.ohne-uebergang *::before,
-html.ohne-uebergang *::after {
-  transition: none !important;
-}
 
 /* Eine Fluchtlinie (Polier-Liste #1): Logo, Inhalt und Fuß beginnen auf breiten Bildschirmen an derselben Kante
    wie der Inhalt (max. 1360 px); die Leiste des Kopfs selbst bleibt randlos. */
 html.heim .kopf,
 html.heim .fuss {
   padding-inline: max(var(--rand), calc((100% - 1360px) / 2 + var(--rand)));
+}
+
+/* ---- Was /stil.css noch in Blau fest eingetragen hat (seit vereinsheim-rest für alle SPA-Seiten) */
+html.heim .d {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+html.heim a.zeile:hover,
+html.heim .termin:hover {
+  background: rgb(242 233 216 / 0.04);
+}
+html.heim .zeile .name,
+html.heim .termin .name {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+html.heim .mono {
+  font-size: 0.8125rem;
+  color: var(--leise);
+}
+html.heim .feld input::placeholder,
+html.heim .feld textarea::placeholder,
+html.heim input::placeholder {
+  color: #8f826f;
+}
+html.heim .wahl label:has(input:checked) {
+  background: rgb(226 181 88 / 0.08);
+}
+html.heim .konto-menue {
+  box-shadow: inset 0 0 0 1px var(--linie), 0 16px 40px rgb(10 7 4 / 0.5);
+}
+html.heim .konto-menue a,
+html.heim .konto-menue .abmelden {
+  font-size: var(--h-s);
+  color: #d8ccb6;
+}
+html.heim .konto-menue a:hover,
+html.heim .konto-menue .abmelden:hover {
+  background: rgb(242 233 216 / 0.06);
+}
+html.heim .reiter a,
+html.heim .reiter button {
+  font-size: var(--h-s);
+  color: #cbbfa9;
+}
+html.heim .reiter a.aktiv,
+html.heim .reiter button.aktiv {
+  color: var(--text);
+  font-weight: 700;
+}
+html.heim .status-voll {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+html.heim .kopf nav a.aktiv {
+  color: var(--text);
+}
+/* Skelett aus app.css im Holzton */
+html.heim .skelett .sk {
+  background: linear-gradient(90deg, rgb(242 233 216 / 0.05) 0%, rgb(242 233 216 / 0.1) 40%, rgb(242 233 216 / 0.05) 80%) 0 0 / 300% 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.heim .skelett .sk {
+    background: rgb(242 233 216 / 0.07);
+  }
+}
+html.heim .initiale {
+  background: #3a2f24;
 }
