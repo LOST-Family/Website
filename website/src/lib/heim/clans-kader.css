@@ -1,0 +1,415 @@
+/* Aufstellung der Clan-Detailseiten (Lauf vereinsheim-rest/clans, 21.12.2026). Gemeinsam für
+   ClanDetailPage (CoC), CRClanDetailPage und BSClubDetailPage; Präfix kd-, damit nichts mit
+   /stil.css (.zeile, .liste, .reiter, .feld …) zusammenstößt.
+   Wie eine Mannschaftsaufstellung im Vereinsheim: links je Rang ein graviertes Schild, rechts die
+   Spieler in dichten Zeilen (am PC zweispaltig, von oben nach unten gelesen). Häufig benutzt,
+   deshalb ohne Bewegung; nur der Zeilen-Hover, sofort. */
+
+.kd-seite {
+  padding-bottom: 96px;
+}
+.kd-reiter {
+  margin-bottom: 32px;
+}
+.kd-zaehl {
+  color: var(--leise);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.kd-zaehl.warn {
+  color: var(--kd-warn);
+  font-weight: 700;
+}
+
+/* Warnfarbe: warmes Ziegelrot aus dem Holzton, nur zusammen mit einem Wort */
+.kd-seite,
+.kd-dialog {
+  --kd-warn: #f0a490;
+}
+
+/* Suche: Beschriftung über dem Feld, Trefferzahl daneben */
+.kd-werkzeug {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin-bottom: 32px;
+}
+.kd-suche {
+  display: grid;
+  gap: 4px;
+  width: min(100%, 420px);
+  font-size: var(--h-s);
+  color: var(--leise);
+}
+.kd-suche input {
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--fl);
+  box-shadow: inset 0 0 0 1px var(--rahmen);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--h-s);
+}
+.kd-suche input:focus-visible {
+  outline: 2px solid var(--akzent);
+  outline-offset: 2px;
+}
+.kd-treffer {
+  color: var(--leise);
+  font-size: var(--h-s);
+  font-variant-numeric: tabular-nums;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+}
+
+/* Eine Reihe der Aufstellung: Rangschild links, Spieler rechts */
+.kd-reihe {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: 12px 40px;
+  padding: 20px 0;
+  border-top: 1px solid var(--linie);
+}
+.kd-reihe:last-child {
+  border-bottom: 1px solid var(--linie);
+}
+.kd-rang {
+  font-size: var(--h-s);
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: start;
+  padding-top: 6px;
+}
+.kd-rang .hm-gravur {
+  font-weight: 700;
+}
+.kd-spalten {
+  columns: 2;
+  column-gap: 48px;
+  column-rule: 1px solid var(--linie);
+}
+.kd-spalten.eine {
+  columns: 1;
+  /* wenige Spieler: so breit wie eine Spalte der langen Reihen, damit die Werte untereinander stehen */
+  max-width: calc(50% - 24px);
+}
+
+/* Spielerzeile: Symbol · Name (darunter Abweichung) · Wert · Tag */
+.kd-zeile {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 16px);
+  min-height: 48px;
+  padding: 6px 8px;
+  margin: 0 -8px;
+  box-sizing: border-box;
+  border-radius: var(--radius);
+  text-align: left;
+  break-inside: avoid;
+  cursor: pointer;
+  color: var(--text);
+}
+@media (hover: hover) {
+  .kd-zeile:hover {
+    background: rgb(242 233 216 / 0.05);
+  }
+}
+.kd-zeile:focus-visible {
+  outline: 2px solid var(--akzent);
+  outline-offset: -2px;
+}
+.kd-zeile.mit-rolle {
+  grid-template-columns: 32px minmax(0, 1fr) minmax(0, 0.8fr) auto;
+}
+.kd-bild {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  display: block;
+}
+.kd-wer {
+  display: grid;
+  min-width: 0;
+}
+.kd-name {
+  font-weight: 700;
+  font-size: var(--h-s);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.kd-name .kd-alt {
+  font-weight: 400;
+  color: var(--leise);
+}
+.kd-unter {
+  font-size: var(--h-s);
+  line-height: 1.3;
+  color: var(--leise);
+}
+.kd-warnwort {
+  color: var(--kd-warn);
+  font-size: var(--h-s);
+  line-height: 1.3;
+}
+.kd-wert {
+  font-size: var(--h-s);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.kd-wert .hm-leise,
+.kd-leise {
+  color: var(--leise);
+}
+.kd-wer .mono {
+  line-height: 1.5;
+}
+.kd-kp {
+  color: var(--kd-warn);
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.kd-verknuepft {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--leise);
+  vertical-align: 0.1em;
+}
+.kd-aenderungen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  font-size: var(--h-s);
+}
+.kd-aenderungen b {
+  font-weight: 700;
+  margin: 0 4px;
+}
+
+/* Abschnitte unter den Reitern (Abweichungen, Bestenliste, Regeln) */
+.kd-abschnitt + .kd-abschnitt {
+  margin-top: 48px;
+}
+.kd-titel {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--h-m);
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 12px;
+  text-wrap: balance;
+}
+.kd-erklaerung {
+  color: var(--leise);
+  font-size: var(--h-s);
+  max-width: 62ch;
+  margin-bottom: 24px;
+}
+.kd-hinweis {
+  color: var(--leise);
+  font-size: var(--h-s);
+  max-width: 60ch;
+  padding: 16px 0;
+}
+.kd-liste {
+  list-style: none;
+  border-top: 1px solid var(--linie);
+}
+.kd-liste > * {
+  border-bottom: 1px solid var(--linie);
+}
+.kd-liste .kd-zeile {
+  border-radius: 0;
+}
+/* schlichte Zeile: Text links, Zahl rechts (Regeln, Bestenliste, Clanführung) */
+.kd-paar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  width: 100%;
+  font-size: var(--h-s);
+  text-align: left;
+  color: var(--text);
+}
+button.kd-paar {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  button.kd-paar:hover {
+    background: rgb(242 233 216 / 0.05);
+  }
+}
+.kd-paar .kd-zahl {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.kd-platz {
+  display: inline-block;
+  min-width: 2ch;
+  color: var(--leise);
+  font-variant-numeric: tabular-nums;
+}
+.kd-zwei {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 48px;
+}
+.kd-schmal {
+  max-width: 640px;
+}
+.kd-eckzahlen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 48px;
+  margin: 0 0 24px;
+}
+.kd-eckzahlen div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.kd-eckzahlen dd {
+  margin: 0;
+  font-size: var(--h-m);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.kd-eckzahlen dt {
+  font-size: var(--h-s);
+  color: var(--leise);
+}
+.kd-fehler {
+  padding: 48px 0;
+  max-width: 60ch;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.kd-fehler .kd-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Ladezustand in der Form der Seite (erst nach 150 ms sichtbar, .skelett aus app.css) */
+.kd-sk-kopf {
+  display: grid;
+  grid-template-columns: 192px minmax(0, 1fr);
+  column-gap: 56px;
+  padding: 76px 0 40px;
+}
+.kd-sk-kopf .kd-sk-wimpel {
+  margin: 0 12px;
+  height: 290px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  border-radius: 0;
+}
+.kd-sk-kopf .kd-sk-text {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding-top: 8px;
+}
+.kd-sk-kopf .kd-sk-text .sk {
+  display: block;
+}
+.kd-sk-name {
+  height: clamp(2.5rem, 5.6vw, 4.75rem);
+  width: min(380px, 70%);
+}
+.kd-sk-tag {
+  height: 14px;
+  width: 112px;
+}
+.kd-sk-zeile {
+  height: 14px;
+  width: min(62ch, 90%);
+}
+.kd-sk-zahlen {
+  display: flex;
+  gap: 56px;
+  margin-top: 26px;
+}
+.kd-sk-zahlen .sk {
+  height: clamp(2.25rem, 4.2vw, 3.5rem);
+  width: 130px;
+}
+.kd-sk-reihe .kd-sk-zeilen {
+  columns: 2;
+  column-gap: 48px;
+}
+.kd-sk-reihe .sk {
+  display: block;
+  height: 16px;
+  margin: 16px 0 16px 44px;
+  width: 50%;
+}
+.kd-sk-reihe .sk:nth-child(3n) { width: 38%; }
+.kd-sk-reihe .sk:nth-child(3n + 1) { width: 62%; }
+
+@media (max-width: 1100px) {
+  .kd-spalten,
+  .kd-sk-reihe .kd-sk-zeilen {
+    columns: 1;
+  }
+  .kd-spalten.eine {
+    max-width: none;
+  }
+}
+@media (max-width: 800px) {
+  .kd-reihe {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px 0 8px;
+    gap: 8px;
+  }
+  .kd-rang {
+    padding-top: 0;
+  }
+  .kd-zeile {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .kd-zeile.mit-rolle {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+  }
+  .kd-zeile .kd-rolle-spalte {
+    display: none;
+  }
+  .kd-bild {
+    width: 28px;
+    height: 28px;
+  }
+  .kd-zwei {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kd-sk-kopf {
+    grid-template-columns: 104px minmax(0, 1fr);
+    column-gap: 20px;
+    padding-top: 76px;
+  }
+  .kd-sk-kopf .kd-sk-wimpel {
+    margin: 0 7px;
+    height: 160px;
+  }
+  .kd-sk-zahlen {
+    gap: 24px;
+  }
+  .kd-sk-zahlen .sk {
+    width: 96px;
+  }
+}
