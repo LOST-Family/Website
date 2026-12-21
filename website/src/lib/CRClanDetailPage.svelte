@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, createEventDispatcher } from 'svelte';
-    import { fade } from 'svelte/transition';
+    import { passtZurSuche } from './suche';
+    import Skelett from './Skelett.svelte';
     import { user, userOverride, hasRequiredRole } from './auth';
     import PlayerDetailModal from './PlayerDetailModal.svelte';
     import {
@@ -234,6 +235,12 @@
         loading = true;
         try {
             const encodedTag = encodeURIComponent(clanTag);
+            // Clan und Mitglieder gleichzeitig anfragen (vorher nacheinander, Lauf ui-gefuehl)
+            const mitgliederAnfrage = fetch(
+                `${apiBaseUrl}/api/cr/clans/${encodedTag}/members`,
+                { credentials: 'include' },
+            );
+            mitgliederAnfrage.catch(() => {});
             const clanRes = await fetch(
                 `${apiBaseUrl}/api/cr/clans/${encodedTag}`,
                 { credentials: 'include' },
@@ -262,10 +269,7 @@
                     });
             }
 
-            const membersRes = await fetch(
-                `${apiBaseUrl}/api/cr/clans/${encodedTag}/members`,
-                { credentials: 'include' },
-            );
+            const membersRes = await mitgliederAnfrage;
             if (!membersRes.ok)
                 throw new Error('Mitglieder konnten nicht geladen werden');
             const membersData = await membersRes.json();
@@ -287,7 +291,12 @@
         }
     }
 
+    // Zählt jede Auswahl: kommen Details an, nachdem das Fenster zu ist oder ein anderer
+    // Spieler gewählt wurde, werden sie verworfen (das Fenster ist jetzt schon beim Laden offen).
+    let auswahlNr = 0;
+
     async function selectPlayer(player: Player) {
+        const nr = ++auswahlNr;
         selectedPlayer = player;
         playerDetailsLoading = true;
 
@@ -310,6 +319,7 @@
             const kickpoints = kpRes.ok ? await kpRes.json() : [];
             const identity = idRes.ok ? await idRes.json() : {};
 
+            if (nr !== auswahlNr || !selectedPlayer) return;
             selectedPlayer = {
                 ...player,
                 ...detailedPlayer,
@@ -319,7 +329,7 @@
         } catch (e) {
             console.error('Failed to fetch player details:', e);
         } finally {
-            playerDetailsLoading = false;
+            if (nr === auswahlNr) playerDetailsLoading = false;
         }
     }
 
@@ -340,15 +350,7 @@
 
     $: filteredMembers = members
         .filter((m) => m.in_supercell && !m.is_new && !m.isHidden) // Hide new & hidden members, keep dirty ones in main list.
-        .filter((m) => {
-            const nameMatch =
-                m.name?.toLowerCase().includes(searchQuery.toLowerCase()) ??
-                false;
-            const tagMatch =
-                m.tag?.toLowerCase().includes(searchQuery.toLowerCase()) ??
-                false;
-            return nameMatch || tagMatch;
-        });
+        .filter((m) => passtZurSuche(m.name, m.tag, searchQuery));
 
     $: newMembers = members.filter((m) => m.is_new && !m.isHidden);
     $: leftMembers = members.filter((m) => m.is_left && !m.isHidden);
@@ -359,12 +361,11 @@
         changedMembers.length > 0;
 </script>
 
-<div class="clan-detail-page" in:fade={{ duration: 200 }}>
+<div class="clan-detail-page">
     {#if loading}
-        <section class="seitenkopf">
-            <h1 class="d">Clan wird <span class="eis">geladen</span></h1>
-        </section>
-        <div class="state"><div class="spinner"></div></div>
+        <!-- Platzhalter in der Form der Seite statt Kreisel (Lauf ui-gefuehl) -->
+        <Skelett art="kopf" titel="Clan wird geladen" />
+        <div class="abschnitt"><Skelett anzahl={8} titel="Mitglieder werden geladen" /></div>
     {:else if error}
         <section class="seitenkopf">
             <h1 class="d">Clan nicht <span class="eis">verfügbar</span></h1>
@@ -606,7 +607,8 @@
     {/if}
 
     <PlayerDetailModal
-        isOpen={!!selectedPlayer && !playerDetailsLoading}
+        isOpen={!!selectedPlayer}
+        laedt={playerDetailsLoading}
         player={selectedPlayer}
         gameType="cr"
         {theme}
@@ -616,38 +618,11 @@
         onNavigateToProfile={(userId) =>
             dispatch('navigate', `profile/${userId}`)}
     />
-
-    {#if selectedPlayer && playerDetailsLoading}
-        <div class="modal-backdrop" transition:fade={{ duration: 200 }}>
-            <div class="modal-loading-minimal">
-                <div class="spinner"></div>
-                <p>Spielerdetails laden …</p>
-            </div>
-        </div>
-    {/if}
 </div>
 
 <style>
     .clan-detail-page {
         color: var(--text);
-    }
-    .state {
-        display: flex;
-        justify-content: center;
-        padding: 64px var(--rand);
-    }
-    .spinner {
-        width: 32px;
-        height: 32px;
-        border: 3px solid var(--linie);
-        border-top-color: var(--akzent);
-        border-radius: 50%;
-        animation: spin 0.9s linear infinite;
-    }
-    @keyframes spin {
-        to {
-            transform: rotate(360deg);
-        }
     }
     .abschnitt {
         display: flex;
@@ -872,22 +847,6 @@
     .aend .alt {
         margin-left: 8px;
         color: var(--eis);
-    }
-    .modal-backdrop {
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.7);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 1000;
-    }
-    .modal-loading-minimal {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 16px;
-        color: var(--text);
     }
 
 

@@ -1,6 +1,5 @@
 <script lang="ts">
     import { onMount, createEventDispatcher } from 'svelte';
-    import { fade } from 'svelte/transition';
     import { user, loading as authLoading } from './auth';
     import { getClanColor, getClanBadgeUrl } from './clanDisplay';
 
@@ -118,7 +117,7 @@
         <p class="hinweis" role="status">Clans werden geladen …</p>
     </section>
 {:else if error}
-    <section class="abschnitt" in:fade>
+    <section class="abschnitt">
         {#if error === 'Administrator-Zutritt verweigert.'}
             <h2 class="d">Zutritt verweigert</h2>
             <p class="leise sperr-text">

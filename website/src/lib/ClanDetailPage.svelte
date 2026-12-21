@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, createEventDispatcher } from 'svelte';
-    import { fade } from 'svelte/transition';
+    import Skelett from './Skelett.svelte';
+    import { passtZurSuche } from './suche';
     import { user, userOverride, hasRequiredRole } from './auth';
     import PlayerDetailModal from './PlayerDetailModal.svelte';
     import ListeningEventsSection from './ListeningEventsSection.svelte';
@@ -100,6 +101,8 @@
     let members: Player[] = [];
     let loading = true;
     let error: string | null = null;
+    // Kopf steht, sobald der Clan da ist; die Mitgliederliste kann noch laden.
+    let mitgliederLaden = true;
     let searchQuery = '';
     let reiter: 'mitglieder' | 'abweichungen' | 'regeln' | 'erinnerungen' =
         'mitglieder';
@@ -228,37 +231,32 @@
 
     async function fetchClanData() {
         loading = true;
+        mitgliederLaden = true;
+        error = null;
+        const encodedTag = encodeURIComponent(clanTag);
+        // Clan, Einstellungen und Mitglieder gleichzeitig holen (vorher nacheinander – drei
+        // Wartezeiten hintereinander). Der Kopf erscheint, sobald der Clan da ist.
+        const clanAnfrage = fetch(`${apiBaseUrl}/api/coc/clans/${encodedTag}`, { credentials: 'include' });
+        const configAnfrage = fetch(`${apiBaseUrl}/api/coc/clans/${encodedTag}/config`, { credentials: 'include' })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null); // Gäste sehen keine Einstellungen
+        const mitgliederAnfrage = fetch(`${apiBaseUrl}/api/coc/clans/${encodedTag}/members`, { credentials: 'include' });
         try {
-            const encodedTag = encodeURIComponent(clanTag);
-            const clanRes = await fetch(
-                `${apiBaseUrl}/api/coc/clans/${encodedTag}`,
-                { credentials: 'include' },
-            );
+            const clanRes = await clanAnfrage;
             if (!clanRes.ok) throw new Error('Clan nicht gefunden');
             clan = await clanRes.json();
+            loading = false;
 
-            // Fetch clan config (MEMBER+)
-            try {
-                const configRes = await fetch(
-                    `${apiBaseUrl}/api/coc/clans/${encodedTag}/config`,
-                    { credentials: 'include' },
-                );
-                if (configRes.ok) clanConfig = await configRes.json();
-            } catch (e) {
-                console.log('User is guest, config hidden');
-            }
+            clanConfig = await configAnfrage;
 
-            const membersRes = await fetch(
-                `${apiBaseUrl}/api/coc/clans/${encodedTag}/members`,
-                { credentials: 'include' },
-            );
+            const membersRes = await mitgliederAnfrage;
             if (!membersRes.ok)
                 throw new Error('Mitglieder konnten nicht geladen werden');
             const membersData = await membersRes.json();
-            members = Array.isArray(membersData) ? membersData : [];
+            const liste: Player[] = Array.isArray(membersData) ? membersData : [];
 
             // Sort members by presence, then role, then trophies
-            members.sort((a, b) => {
+            liste.sort((a, b) => {
                 // SC members first, then upstream-only
                 if (a.in_supercell !== b.in_supercell) {
                     return a.in_supercell ? -1 : 1;
@@ -268,13 +266,17 @@
                 if (rA !== rB) return rA - rB;
                 return (b.trophies || 0) - (a.trophies || 0);
             });
+            members = liste;
 
             // Automatically enrich names for members who only have tags (like left members)
             enrichMembers(members);
         } catch (e) {
             error = e instanceof Error ? e.message : 'Unbekannter Fehler';
+            // nicht abgeholte Antworten nicht als „unhandled rejection“ liegen lassen
+            mitgliederAnfrage.catch(() => {});
         } finally {
             loading = false;
+            mitgliederLaden = false;
         }
     }
 
@@ -459,7 +461,12 @@
         }
     }
 
+    // Zählt jede Auswahl: kommen Details an, nachdem das Fenster zu ist oder ein anderer
+    // Spieler gewählt wurde, werden sie verworfen (das Fenster ist jetzt schon beim Laden offen).
+    let auswahlNr = 0;
+
     async function selectPlayer(player: Player) {
+        const nr = ++auswahlNr;
         selectedPlayer = player;
         playerDetailsLoading = true;
         playerOtherAccounts = [];
@@ -482,6 +489,7 @@
                 }),
             ]);
 
+            if (nr !== auswahlNr || !selectedPlayer) return;
             const detailedPlayer = res.ok ? await res.json() : {};
             const kickpoints = kpRes.ok ? await kpRes.json() : [];
             const identity = idRes.ok ? await idRes.json() : {};
@@ -519,11 +527,12 @@
                     };
                 }
             }
+            if (nr !== auswahlNr || !selectedPlayer) return;
             selectedPlayer = updatedPlayer;
         } catch (e) {
             console.error('Failed to fetch player details:', e);
         } finally {
-            playerDetailsLoading = false;
+            if (nr === auswahlNr) playerDetailsLoading = false;
         }
     }
 
@@ -537,15 +546,7 @@
 
     $: filteredMembers = members
         .filter((m) => m.in_supercell && !m.is_new && !m.isHidden) // Hide new & hidden members from main list, but show dirty ones.
-        .filter((m) => {
-            const nameMatch =
-                m.name?.toLowerCase().includes(searchQuery.toLowerCase()) ??
-                false;
-            const tagMatch =
-                m.tag?.toLowerCase().includes(searchQuery.toLowerCase()) ??
-                false;
-            return nameMatch || tagMatch;
-        });
+        .filter((m) => passtZurSuche(m.name, m.tag, searchQuery));
 
     $: newMembers = members.filter((m) => m.is_new && !m.isHidden);
     $: leftMembers = members.filter((m) => m.is_left && !m.isHidden);
@@ -636,9 +637,22 @@
     </div>
 {/snippet}
 
-<div class="clan-detail-page" in:fade={{ duration: 200 }}>
+<div class="clan-detail-page">
     {#if loading}
-        <p class="hinweis rand-innen">Clan-Daten werden geladen …</p>
+        <!-- Zurück geht schon, der Rest als Platzhalter in der Form der Seite (Lauf ui-gefuehl) -->
+        <button
+            class="zurueck textlink"
+            on:click={() =>
+                dispatch(
+                    'navigate',
+                    backPath.startsWith('/') ? backPath.substring(1) : backPath,
+                )}
+        >
+            <span aria-hidden="true">←</span>
+            {#if backPath === '/my-clans'}Deine Clans{:else if backPath === '/admin/clans'}Clan-Verwaltung{:else}Alle Clans{/if}
+        </button>
+        <Skelett art="kopf" titel="Clan wird geladen" />
+        <div class="inhalt"><Skelett anzahl={8} titel="Mitglieder werden geladen" /></div>
     {:else if error}
         <div class="rand-innen fehlerblock">
             <p class="fehler">{error}</p>
@@ -770,15 +784,23 @@
                     />
                 </div>
                 <p class="unter anzahl">
-                    {filteredMembers.length} von {clan.members ?? '0'} Mitgliedern
+                    {#if mitgliederLaden}{clan.members ?? '0'} Mitglieder{:else}{filteredMembers.length} von {clan.members ?? '0'} Mitgliedern{/if}
                 </p>
-                <div class="liste">
-                    {#each filteredMembers as member (member.tag)}
-                        {@render mitgliedZeile(member, false)}
-                    {:else}
-                        <p class="hinweis">Keine Mitglieder für diese Suche gefunden.</p>
-                    {/each}
-                </div>
+                {#if mitgliederLaden}
+                    <Skelett anzahl={Math.min(clan.members ?? 8, 8)} titel="Mitglieder werden geladen" />
+                {:else}
+                    <div class="liste">
+                        {#each filteredMembers as member (member.tag)}
+                            {@render mitgliedZeile(member, false)}
+                        {:else}
+                            {#if searchQuery.trim()}
+                                <p class="hinweis">Niemand passt zu „{searchQuery.trim()}“. Name oder Tag (mit oder ohne #) genügen – auch Teile davon.</p>
+                            {:else}
+                                <p class="hinweis">In diesem Clan ist gerade niemand eingetragen.</p>
+                            {/if}
+                        {/each}
+                    </div>
+                {/if}
             {:else if reiter === 'abweichungen' && hasDifferences}
                 {#if changedMembers.length > 0}
                     <h2 class="gruppe">
@@ -855,7 +877,8 @@
 
     <!-- Spieler-Details -->
     <PlayerDetailModal
-        isOpen={!!selectedPlayer && !playerDetailsLoading}
+        isOpen={!!selectedPlayer}
+        laedt={playerDetailsLoading}
         player={selectedPlayer}
         gameType="coc"
         {theme}
@@ -883,12 +906,6 @@
                   )
             : null}
     />
-
-    {#if selectedPlayer && playerDetailsLoading}
-        <div class="laden-schleier" transition:fade={{ duration: 150 }}>
-            <p class="hinweis">Spielerdetails werden geladen …</p>
-        </div>
-    {/if}
 </div>
 
 <style>
@@ -1104,15 +1121,6 @@
     .regel .name {
         font-size: var(--t-m);
         font-weight: 500;
-    }
-
-    .laden-schleier {
-        position: fixed;
-        inset: 0;
-        z-index: 2100;
-        display: grid;
-        place-items: center;
-        background: rgba(7, 11, 20, 0.7);
     }
 
     @media (max-width: 900px) {

@@ -1,6 +1,7 @@
 <script lang="ts">
     import { createEventDispatcher } from 'svelte';
-    import { fade } from 'svelte/transition';
+    import { passtZurSuche } from './suche';
+    import Skelett from './Skelett.svelte';
     import { user, userOverride, hasRequiredRole } from './auth';
     import PlayerDetailModal from './PlayerDetailModal.svelte';
     import {
@@ -172,6 +173,12 @@
         error = null;
         try {
             const encodedTag = encodeURIComponent(clanTag);
+            // Club und Mitglieder gleichzeitig anfragen (vorher nacheinander, Lauf ui-gefuehl)
+            const mitgliederAnfrage = fetch(
+                `${apiBaseUrl}/api/bs/clans/${encodedTag}/members`,
+                { credentials: 'include' },
+            );
+            mitgliederAnfrage.catch(() => {});
             const clubRes = await fetch(
                 `${apiBaseUrl}/api/bs/clans/${encodedTag}`,
                 { credentials: 'include' },
@@ -179,10 +186,7 @@
             if (!clubRes.ok) throw new Error('Club nicht gefunden');
             club = await clubRes.json();
 
-            const membersRes = await fetch(
-                `${apiBaseUrl}/api/bs/clans/${encodedTag}/members`,
-                { credentials: 'include' },
-            );
+            const membersRes = await mitgliederAnfrage;
             if (!membersRes.ok)
                 throw new Error('Mitglieder konnten nicht geladen werden');
             const membersData = await membersRes.json();
@@ -201,7 +205,12 @@
         }
     }
 
+    // Zählt jede Auswahl: kommen Details an, nachdem das Fenster zu ist oder ein anderer
+    // Spieler gewählt wurde, werden sie verworfen (das Fenster ist jetzt schon beim Laden offen).
+    let auswahlNr = 0;
+
     async function selectPlayer(player: Player) {
+        const nr = ++auswahlNr;
         selectedPlayer = player;
         playerDetailsLoading = true;
         try {
@@ -223,6 +232,7 @@
             const kickpoints = kpRes.ok ? await kpRes.json() : [];
             const identity = idRes.ok ? await idRes.json() : {};
 
+            if (nr !== auswahlNr || !selectedPlayer) return;
             selectedPlayer = {
                 ...player,
                 ...detailed,
@@ -232,7 +242,7 @@
         } catch (e) {
             console.error('Spielerdetails konnten nicht geladen werden:', e);
         } finally {
-            playerDetailsLoading = false;
+            if (nr === auswahlNr) playerDetailsLoading = false;
         }
     }
 
@@ -246,14 +256,7 @@
 
     $: filteredMembers = members
         .filter((m) => !m.is_new && !m.isHidden)
-        .filter((m) => {
-            if (!searchQuery) return true;
-            const q = searchQuery.toLowerCase();
-            return (
-                getPlayerName(m).toLowerCase().includes(q) ||
-                (m.tag || '').toLowerCase().includes(q)
-            );
-        });
+        .filter((m) => passtZurSuche(getPlayerName(m), m.tag, searchQuery));
 
     // Nur der Bot weiss, wer eigentlich welchen Rang haben sollte. Weicht der
     // Rang im Spiel davon ab, faellt das hier auf.
@@ -264,10 +267,9 @@
 
 <div class="club-detail-page">
     {#if loading}
-        <section class="seitenkopf">
-            <h1 class="d">Club wird <span class="eis">geladen</span></h1>
-        </section>
-        <div class="state"><div class="spinner"></div></div>
+        <!-- Platzhalter in der Form der Seite statt Kreisel (Lauf ui-gefuehl) -->
+        <Skelett art="kopf" titel="Club wird geladen" />
+        <div class="abschnitt"><Skelett anzahl={8} titel="Mitglieder werden geladen" /></div>
     {:else if error}
         <section class="seitenkopf">
             <h1 class="d">Club nicht <span class="eis">verfügbar</span></h1>
@@ -397,7 +399,8 @@
 </div>
 
 <PlayerDetailModal
-    isOpen={!!selectedPlayer && !playerDetailsLoading}
+    isOpen={!!selectedPlayer}
+        laedt={playerDetailsLoading}
     player={selectedPlayer}
     gameType="bs"
     {theme}
@@ -407,36 +410,9 @@
     onNavigateToProfile={(userId) => dispatch('navigate', `profile/${userId}`)}
 />
 
-{#if selectedPlayer && playerDetailsLoading}
-    <div class="modal-backdrop" transition:fade={{ duration: 200 }}>
-        <div class="modal-loading">
-            <div class="spinner"></div>
-            <p>Spielerdetails laden …</p>
-        </div>
-    </div>
-{/if}
-
 <style>
     .club-detail-page {
         color: var(--text);
-    }
-    .state {
-        display: flex;
-        justify-content: center;
-        padding: 64px var(--rand);
-    }
-    .spinner {
-        width: 32px;
-        height: 32px;
-        border: 3px solid var(--linie);
-        border-top-color: var(--akzent);
-        border-radius: 50%;
-        animation: spin 0.9s linear infinite;
-    }
-    @keyframes spin {
-        to {
-            transform: rotate(360deg);
-        }
     }
     .abschnitt {
         display: flex;
@@ -599,22 +575,6 @@
     }
     :global(.mitglieder .zeile:hover) {
         background: rgba(255, 255, 255, 0.04);
-    }
-    .modal-backdrop {
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.7);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 1000;
-    }
-    .modal-loading {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 16px;
-        color: var(--text);
     }
 
     @media (max-width: 760px) {

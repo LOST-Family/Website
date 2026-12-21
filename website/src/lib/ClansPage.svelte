@@ -6,6 +6,8 @@
     import BSClubDetailPage from './BSClubDetailPage.svelte';
     import { getApiPrefix, type GameType } from './auth';
     import { getClanBadgeUrl, wappenKlein } from './clanDisplay';
+    import Skelett from './Skelett.svelte';
+    import { vorrat as ausVorrat, merke } from './vorrat';
 
     export let theme: 'dark' | 'light' = 'dark';
     export let apiBaseUrl: string;
@@ -22,6 +24,10 @@
         mitgliederImSpiel?: number;
         badgeUrl: string;
     }
+
+    // Zuletzt geladene Liste je Spiel, für die Dauer der Sitzung: Wer zwischen den Reitern
+    // wechselt oder aus einem Clan zurückkommt, sieht die Liste sofort; im Hintergrund
+    // wird trotzdem frisch geladen (Lauf ui-gefuehl, 21.12.2026).
 
     let allClans: Clan[] = [];
     let loading = true;
@@ -79,13 +85,15 @@
 
     async function loadCounts(list: Clan[], prefix: string) {
         // Zahl aus dem Spiel (Backend hängt sie an die Liste); nur wo sie fehlt,
-        // auf die Bot-Liste zurückfallen (siehe mitgliederzahl.ts).
-        counts = {};
+        // auf die Bot-Liste zurückfallen (siehe mitgliederzahl.ts). Bekannte Zahlen
+        // aus dem Vorrat bleiben stehen, bis die neue da ist (kein Flackern).
+        const neu: Record<string, number> = {};
         for (const c of list) {
             const n = zahlImSpiel(c);
-            if (n !== null) counts[c.tag] = n;
+            if (n !== null) neu[c.tag] = n;
         }
-        counts = counts;
+        counts = { ...counts, ...neu };
+        merke(`zahlen${prefix}`, counts);
         await Promise.all(
             list
                 .filter((c) => !(c.tag in counts))
@@ -99,6 +107,7 @@
                         if (n === null) return;
                         counts[c.tag] = n;
                         counts = counts;
+                        merke(`zahlen${prefix}`, counts);
                     } catch {
                         /* Zahl bleibt einfach weg */
                     }
@@ -143,19 +152,35 @@
               ];
 
     async function loadClans() {
-        loading = true;
+        // Die Detailseite lädt ihren Clan selbst – vorher wartete sie erst auf die ganze Liste.
+        if (clanTag) {
+            loading = false;
+            return;
+        }
+        const prefix = apiPrefix;
+        const vorrat = ausVorrat<Clan[]>(`clans${prefix}`);
+        if (vorrat) {
+            allClans = vorrat;
+            counts = { ...(ausVorrat<Record<string, number>>(`zahlen${prefix}`) ?? {}) };
+            loading = false;
+        } else {
+            loading = true;
+        }
         error = null;
         try {
-            const response = await fetch(`${apiBaseUrl}${apiPrefix}/clans`);
+            const response = await fetch(`${apiBaseUrl}${prefix}/clans`);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
+            if (prefix !== apiPrefix) return;
             allClans = Array.isArray(data)
                 ? data.sort((a, b) => (a.index || 0) - (b.index || 0))
                 : [];
+            merke(`clans${prefix}`, allClans);
             loading = false;
-            if (!clanTag) loadCounts(allClans, apiPrefix);
+            loadCounts(allClans, prefix);
         } catch (e) {
-            error = e instanceof Error ? e.message : 'Unknown error';
+            // Mit Vorrat bleibt die alte Liste stehen; ohne gibt es die Fehlermeldung.
+            if (!vorrat) error = e instanceof Error ? e.message : 'Unbekannter Fehler';
         } finally {
             loading = false;
         }
@@ -172,14 +197,7 @@
 </script>
 
 <div class="clans-page">
-    {#if loading}
-        <p class="hinweis kasten">Clans werden geladen …</p>
-    {:else if error}
-        <div class="kasten">
-            <p class="fehler">Clans konnten nicht geladen werden ({error}).</p>
-            <button class="knopf zweit klein" on:click={loadClans}>Erneut versuchen</button>
-        </div>
-    {:else if clanTag}
+    {#if clanTag}
         {#if gameType === 'coc'}
             <ClanDetailPage {theme} {apiBaseUrl} {clanTag} {backPath} on:navigate />
         {:else if gameType === 'bs'}
@@ -188,10 +206,11 @@
             <CRClanDetailPage {theme} {apiBaseUrl} {clanTag} {backPath} on:navigate />
         {/if}
     {:else}
+        <!-- Kopf und Reiter stehen sofort; nur die Liste darunter wartet (Lauf ui-gefuehl). -->
         <section class="seitenkopf">
             <h1 class="d">Unsere <span class="eis">{wort}</span></h1>
             <p class="neben">
-                {filteredClans.length} {wort}{#if gesamt > 0}, {gesamt} Mitglieder{/if}. Such dir einen aus und schau dir den Kader an.
+                {#if loading || error}Such dir einen aus und schau dir den Kader an.{:else}{filteredClans.length} {wort}{#if gesamt > 0}, {gesamt} Mitglieder{/if}. Such dir einen aus und schau dir den Kader an.{/if}
             </p>
         </section>
         <div class="reiter viele">
@@ -205,10 +224,19 @@
             {/each}
         </div>
 
-        {#if filteredClans.length === 0}
-            <p class="hinweis kasten">Derzeit sind keine {wort} verfügbar.</p>
+        {#if loading}
+            <section class="gruppe">
+                <Skelett anzahl={gameType === 'bs' ? 3 : 6} titel="{wort} werden geladen" />
+            </section>
+        {:else if error}
+            <div class="kasten">
+                <p class="fehler">Die {wort} konnten gerade nicht geladen werden ({error}). Meist hilft es, es in ein paar Sekunden noch einmal zu versuchen.</p>
+                <button class="knopf zweit klein" on:click={loadClans}>Erneut laden</button>
+            </div>
+        {:else if filteredClans.length === 0}
+            <p class="hinweis kasten">Gerade ist hier kein {gameType === 'bs' ? 'Club' : 'Clan'} eingetragen. Schau auf unserem Discord vorbei – dort erfährst du, wo gerade Platz ist.</p>
         {/if}
-        {#each gruppen as g}
+        {#each loading || error ? [] : gruppen as g}
             <section class="gruppe">
                 <h2 class="d">{g.titel}</h2>
                 <p class="leise beschr">{g.text}</p>

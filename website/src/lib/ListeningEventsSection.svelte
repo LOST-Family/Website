@@ -8,7 +8,7 @@
     // drüben noch einmal geprüft, und dessen Begründung ist die, die der
     // Benutzer zu sehen bekommt.
     import { onMount } from 'svelte';
-    import { slide, fade } from 'svelte/transition';
+    import { slide, fade } from './bewegung';
 
     export let apiBaseUrl: string;
     export let clanTag: string;

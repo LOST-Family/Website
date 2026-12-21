@@ -1,6 +1,5 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { fade } from 'svelte/transition';
     import { user, loading as authLoading } from './auth';
 
     export let theme: 'dark' | 'light' = 'dark';
@@ -221,7 +220,7 @@
 </section>
 
 {#if error}
-    <section class="abschnitt" in:fade>
+    <section class="abschnitt">
         {#if error.includes('Zutritt verweigert')}
             <h2 class="d">Zutritt verweigert</h2>
             <p class="leise sperr-text">

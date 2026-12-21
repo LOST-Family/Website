@@ -1,5 +1,6 @@
 <script lang="ts">
     import { discordText } from './formatierung';
+    import { discordIdAus } from './suche';
     /**
      * Verwaltung der Ticket-Panels, Menüs und der Sperrliste eines Servers.
      *
@@ -784,12 +785,13 @@
     }
 
     async function sperren() {
-        const wer = sperreWer.trim();
+        // Nimmt auch eine kopierte Erwähnung <@…> und Leerzeichen (Lauf ui-gefuehl)
+        const wer = sperreRolle ? sperreWer.trim() : discordIdAus(sperreWer);
         if (!/^\d{17,20}$/.test(wer)) {
             lokalerFehler(
                 sperreRolle
                     ? 'Bitte eine Rolle wählen.'
-                    : 'Bitte eine Discord-ID (17–20 Ziffern) eingeben.',
+                    : 'Die Discord-ID besteht aus 17–20 Ziffern. Rechtsklick auf den Namen → „Nutzer-ID kopieren“ (Entwicklermodus) oder eine Erwähnung <@…> einfügen.',
             );
             return;
         }

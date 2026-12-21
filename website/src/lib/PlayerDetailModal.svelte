@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { fade, scale, slide } from 'svelte/transition';
+    import { fade, scale, slide } from './bewegung';
+    import Skelett from './Skelett.svelte';
     import { quintOut } from 'svelte/easing';
     import type { GameType } from './auth';
     import {
@@ -14,6 +15,8 @@
     export let gameType: GameType;
     export let theme: 'dark' | 'light' = 'dark';
     export let isOpen: boolean = false;
+    /** Details werden noch geholt: Kopf aus der Liste zeigen, Rest als Platzhalter. */
+    export let laedt: boolean = false;
     export let onClose: () => void;
     export let otherAccounts: any[] = [];
     export let hasKickpointAccess: boolean = false;
@@ -278,6 +281,10 @@
                 </div>
 
                 <div class="modal-body">
+                    {#if laedt}
+                        <!-- Details kommen noch: Kopf steht schon aus der Mitgliederliste, darunter Platzhalter statt Schleier (Lauf ui-gefuehl) -->
+                        <div class="laedt-platz"><Skelett art="text" anzahl={6} titel="Spielerdetails werden geladen" /></div>
+                    {:else}
                     <div class="stats-grid-large">
                         {#if gameType === 'coc'}
                             <div class="stat-card">
@@ -397,7 +404,6 @@
                     {#if player.playerAccounts && player.playerAccounts.length > 1}
                         <div
                             class="detail-section"
-                            in:slide={{ duration: 300, delay: 300 }}
                         >
                             <h3>Weitere verknüpfte Accounts</h3>
                             <div class="other-accounts-grid">
@@ -429,7 +435,6 @@
                     {#if canManageRoles && onChangeRole && gameType === 'coc' && player.tag}
                         <div
                             class="detail-section"
-                            in:slide={{ duration: 300, delay: 350 }}
                         >
                             <h3>Rang im Clan</h3>
                             <div class="rang-knoepfe">
@@ -470,7 +475,6 @@
                     {#if hasKickpointAccess && ((player.kickpoints && player.kickpoints.length > 0) || (player.activeKickpoints && player.activeKickpoints.length > 0) || (canManageKickpoints && onKickpointAction && gameType === 'coc'))}
                         <div
                             class="detail-section"
-                            in:slide={{ duration: 300, delay: 400 }}
                         >
                             <h3>Kickpunkte</h3>
                             <div class="kickpoints-list">
@@ -901,6 +905,7 @@
                             </div>
                         </div>
                     {/if}
+                    {/if}
                 </div>
             </div>
         </div>
@@ -908,6 +913,11 @@
 {/if}
 
 <style>
+    .laedt-platz {
+        /* ungefähr die Höhe der Kennzahlen, damit das Fenster beim Eintreffen nicht stark wächst */
+        min-height: 240px;
+        padding: 8px 0;
+    }
     /* Spieler-Detail: ruhige Fläche (--fl), Haarlinien, keine Glows. */
     .modal-backdrop {
         position: fixed;

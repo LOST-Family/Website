@@ -4,3 +4,32 @@
 #app { width: 100%; min-height: 100vh; display: flex; flex-direction: column; }
 #app > main { flex: 1; }
 body.no-scroll { overflow: hidden; }
+
+/* Skelett statt „wird geladen …“ (Lauf ui-gefuehl, 21.12.2026; DESIGN.md „Gefühlte Geschwindigkeit“).
+   Graue Platzhalter in der Form des Inhalts. Erst nach 150 ms sichtbar, damit schnelle Antworten nicht
+   flackern; der Schimmer läuft langsam und steht bei „weniger Bewegung“ still. Bewusst hier und nicht in
+   /stil.css: die SPA und die statischen Seiten werden getrennt ausgeliefert. */
+.skelett { animation: skelett-zeigen 1ms 150ms both; }
+.skelett .sk {
+  display: block; border-radius: 6px; height: 1em;
+  background: linear-gradient(90deg, rgba(255,255,255,.05) 0%, rgba(255,255,255,.09) 40%, rgba(255,255,255,.05) 80%) 0 0 / 300% 100%;
+  animation: skelett-schimmer 1.6s ease-in-out infinite;
+}
+.skelett .sk.rund { border-radius: 50%; }
+@keyframes skelett-zeigen { from { visibility: hidden; } to { visibility: visible; } }
+@keyframes skelett-schimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .skelett .sk { animation: none; background: rgba(255,255,255,.06); }
+}
+/* Nur für Vorleser: „wird geladen“ ohne sichtbaren Text */
+.nur-vorleser { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Knopf arbeitet: sofort sichtbar gesperrt, kleiner Kreisel im Knopf (DESIGN.md „Knopf reagiert sofort“) */
+.arbeitet { position: relative; pointer-events: none; }
+.arbeitet::before {
+  content: ''; width: 14px; height: 14px; flex: none; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent;
+  animation: knopf-kreisel .7s linear infinite;
+}
+@keyframes knopf-kreisel { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .arbeitet::before { animation-duration: 2s; } }
