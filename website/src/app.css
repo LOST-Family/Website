@@ -27,9 +27,15 @@ body.no-scroll { overflow: hidden; }
 /* Knopf arbeitet: sofort sichtbar gesperrt, kleiner Kreisel im Knopf (DESIGN.md „Knopf reagiert sofort“) */
 .arbeitet { position: relative; pointer-events: none; }
 .arbeitet::before {
-  content: ''; width: 14px; height: 14px; flex: none; border-radius: 50%;
+  content: ''; display: inline-block; vertical-align: -2px; margin-right: .5em;
+  width: 14px; height: 14px; flex: none; border-radius: 50%; box-sizing: border-box;
   border: 2px solid currentColor; border-right-color: transparent;
   animation: knopf-kreisel .7s linear infinite;
 }
 @keyframes knopf-kreisel { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .arbeitet::before { animation-duration: 2s; } }
+/* Arbeitender Knopf bleibt voll sichtbar, auch wenn er (oder sein fieldset) gesperrt ist */
+.arbeitet:disabled, fieldset:disabled .arbeitet { opacity: 1 !important; }
+/* Puls zum Bestätigen nach erfolgreicher Aktion (einmal, ~400 ms; knopf.ts) */
+.puls { animation: knopf-puls 400ms cubic-bezier(.2,0,0,1); }
+@keyframes knopf-puls { 40% { transform: scale(1.04); } }

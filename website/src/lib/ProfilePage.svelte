@@ -2,6 +2,7 @@
     import { onMount } from 'svelte';
     import { user, loading, fetchUser, getApiPrefix } from './auth';
     import PlayerDetailModal from './PlayerDetailModal.svelte';
+    import Skelett from './Skelett.svelte';
     import type { GameType } from './auth';
     import { getClanBadgeUrl } from './clanDisplay';
 
@@ -253,7 +254,12 @@
 
 <div class="profil">
     {#if $loading || (viewUserId && !viewedUser && !accountsError && !userError)}
-        <p class="hinweis rand-x">Profil wird geladen …</p>
+        <!-- Platzhalter in der Form des Profils: Bild + Name, darunter Accounts -->
+        <section class="profilkopf skelett" aria-hidden="true">
+            <span class="sk rund sk-avatar"></span>
+            <div class="wer"><span class="sk sk-name"></span><span class="sk sk-unter"></span></div>
+        </section>
+        <section class="abschnitt spiel"><Skelett anzahl={3} titel="Profil wird geladen" /></section>
     {:else if !displayUser}
         <section class="seitenkopf">
             <h1 class="d">
@@ -315,7 +321,7 @@
                 <section class="abschnitt spiel">
                     <div class="abschnitt-kopf">
                         <h2>{spiel.titel}</h2>
-                        {#if !accountsLoading}
+                        {#if !accountsLoading && hasInitialFetched}
                             <span class="unter"
                                 >{liste.length}
                                 {liste.length === 1 ? 'Account' : 'Accounts'}</span
@@ -323,8 +329,8 @@
                         {/if}
                     </div>
 
-                    {#if accountsLoading}
-                        <p class="hinweis">Accounts werden geladen …</p>
+                    {#if accountsLoading || !hasInitialFetched}
+                        <Skelett anzahl={2} titel="Accounts werden geladen" />
                     {:else if liste.length === 0}
                         <p class="hinweis">
                             Keine {spiel.leer} verknüpft. Verknüpfen kannst du sie auf unserem Discord-Server.
@@ -448,6 +454,20 @@
 />
 
 <style>
+    .sk-avatar {
+        width: 72px;
+        height: 72px;
+        flex: none;
+    }
+    .sk-name {
+        height: 40px;
+        width: min(280px, 60vw);
+        margin-bottom: 10px;
+    }
+    .sk-unter {
+        height: 14px;
+        width: 140px;
+    }
     .rand-x {
         padding: 32px var(--rand) 0;
     }

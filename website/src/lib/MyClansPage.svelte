@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, createEventDispatcher } from 'svelte';
-    import { user, type GameType } from './auth';
+    import { user, loading as authLoading, login, type GameType } from './auth';
+    import Skelett from './Skelett.svelte';
     import { getClanBadgeUrl } from './clanDisplay';
 
     export let theme: 'dark' | 'light' = 'dark';
@@ -27,7 +28,9 @@
 
     async function loadMyClans() {
         if (!$user) {
-            loading = false;
+            // Solange die Anmeldung noch geprüft wird, nicht „in keinem Clan“ behaupten
+            // (vorher stand das beim Laden kurz da, samt „Clans entdecken“).
+            loading = $authLoading;
             return;
         }
 
@@ -154,6 +157,7 @@
     $: if ($user) {
         loadMyClans();
     }
+    $: if (!$authLoading && !$user) loading = false;
 
     function navigateToClan(clan: Clan) {
         const type = clan.gameType || 'coc';
@@ -185,7 +189,12 @@
     </section>
 
     {#if loading}
-        <p class="hinweis kasten">Deine Clans werden geladen …</p>
+        <div class="kasten"><Skelett anzahl={3} titel="Deine Clans werden geladen" /></div>
+    {:else if !$user}
+        <div class="kasten">
+            <p class="hinweis leer">Melde dich mit Discord an, dann stehen hier die Clans, in denen deine verknüpften Accounts sind.</p>
+            <button class="knopf" on:click={login}>Mit Discord anmelden</button>
+        </div>
     {:else if error}
         <div class="kasten">
             <p class="fehler">{error}</p>
@@ -193,7 +202,7 @@
         </div>
     {:else if gruppen.length === 0}
         <div class="kasten">
-            <p class="hinweis leer">Du bist derzeit in keinem Clan der LOST Family.</p>
+            <p class="hinweis leer">Keiner deiner verknüpften Accounts ist gerade in einem Clan der LOST Family. Such dir einen aus und schau dir den Kader an.</p>
             <button class="knopf" on:click={() => dispatch('navigate', 'coc/clans')}>Clans entdecken</button>
         </div>
     {:else}

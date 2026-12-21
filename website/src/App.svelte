@@ -23,6 +23,7 @@
     import CWLPage from './lib/CWLPage.svelte';
     import AufstellungPage from './lib/AufstellungPage.svelte';
     import Fuss from './lib/Fuss.svelte';
+    import Skelett from './lib/Skelett.svelte';
 
     // Logos
     import lostLogo from './assets/Logos/Lost.png';
@@ -246,7 +247,7 @@
             />
         {:else if currentPath.startsWith('/coc/clan/')}
             {#if $loading}
-                <div class="anmeldung"><p class="unter">Lädt …</p></div>
+                <Skelett art="kopf" titel="Clan wird geladen" /><div class="sk-rand"><Skelett anzahl={8} titel="Mitglieder werden geladen" /></div>
             {:else if !$user}
                 {@render anmeldungNoetig()}
             {:else}
@@ -265,7 +266,7 @@
              Auseinanderlaufen. -->
         {:else if currentPath.startsWith('/cr/clan/') || currentPath.startsWith('/bs/clan/')}
             {#if $loading}
-                <div class="anmeldung"><p class="unter">Lädt …</p></div>
+                <Skelett art="kopf" titel="Clan wird geladen" /><div class="sk-rand"><Skelett anzahl={8} titel="Mitglieder werden geladen" /></div>
             {:else if !$user}
                 {@render anmeldungNoetig()}
             {:else}
@@ -281,7 +282,7 @@
         {:else if currentPath.startsWith('/clan/')}
             <!-- Legacy route - redirect to CoC -->
             {#if $loading}
-                <div class="anmeldung"><p class="unter">Lädt …</p></div>
+                <Skelett art="kopf" titel="Clan wird geladen" /><div class="sk-rand"><Skelett anzahl={8} titel="Mitglieder werden geladen" /></div>
             {:else if !$user}
                 {@render anmeldungNoetig()}
             {:else}
@@ -308,6 +309,7 @@
 <Fuss />
 
 <style>
+    .sk-rand { padding: 24px var(--rand) 0; }
     .anmeldung { padding: 96px var(--rand); max-width: 720px; }
     .anmeldung h1 { font-size: var(--t-h2); margin-bottom: 24px; }
     .anmeldung p { color: var(--leise); font-size: var(--t-l); margin-bottom: 32px; max-width: 46ch; }

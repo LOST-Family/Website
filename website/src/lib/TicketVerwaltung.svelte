@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { tick } from 'svelte';
+    import { knopfArbeitet } from './knopf';
     import { discordText } from './formatierung';
     import { discordIdAus } from './suche';
     import Bestaetigung from './Bestaetigung.svelte';
@@ -125,9 +125,6 @@
     let ladeFehler: string | null = null;
 
     let beschaeftigt = false;
-    // Der Knopf, der die laufende Aktion ausgelöst hat: zeigt den Kreisel und bekommt
-    // danach den Fokus zurück (das gesperrte fieldset nimmt ihn sonst weg).
-    let ausloeser: HTMLElement | null = null;
     let dialog: Bestaetigung;
     let meldung: string | null = null;
     let aktionsFehler: string | null = null;
@@ -304,8 +301,7 @@
         if (beschaeftigt) return false;
         // Kam die Aktion über den Bestätigungsdialog, ist der eigentliche Knopf der, der ihn öffnete
         const knopf = document.activeElement?.closest('dialog') ? dialog.ausloeser() : document.activeElement;
-        ausloeser = knopf instanceof HTMLButtonElement && knopf.closest('.verwaltung') ? knopf : null;
-        ausloeser?.classList.add('arbeitet');
+        const fertig = knopfArbeitet(knopf?.closest('.verwaltung') ? knopf : null);
         beschaeftigt = true;
         aktionsFehler = null;
         meldung = null;
@@ -325,20 +321,7 @@
             return false;
         } finally {
             beschaeftigt = false;
-            const k = ausloeser;
-            ausloeser = null;
-            if (k) {
-                k.classList.remove('arbeitet');
-                await tick();
-                if (k.isConnected) {
-                    k.focus({ preventScroll: true });
-                    // Puls zum Bestätigen: einmal kurz, nur bei Erfolg
-                    if (ok) {
-                        k.classList.add('puls');
-                        setTimeout(() => k.classList.remove('puls'), 450);
-                    }
-                }
-            }
+            await fertig(ok);
         }
     }
 
@@ -1851,11 +1834,6 @@
             0 12px 32px rgba(0, 0, 0, 0.45) !important;
     }
 
-    /* Knopf arbeitet (Klasse kommt aus ausfuehren): voll sichtbar trotz gesperrtem fieldset */
-    .huelle :global(.knopf.arbeitet:disabled),
-    .huelle :global(.textlink.arbeitet:disabled) {
-        opacity: 1;
-    }
     /* Gesperrt wird sofort (kein Doppelklick), sichtbar ausgegraut erst nach 300 ms –
        schnelle Aktionen lassen die Seite nicht flackern. Beim Entsperren ohne Verzug. */
     .huelle .knopf,
@@ -1870,15 +1848,7 @@
     .huelle:disabled .textlink {
         transition-delay: 300ms;
     }
-    /* Puls zum Bestätigen nach erfolgreicher Aktion (einmal, ~400 ms) */
-    .huelle :global(.puls) {
-        animation: puls 400ms var(--ease);
-    }
-    @keyframes puls {
-        40% {
-            transform: scale(1.04);
-        }
-    }
+
     .hinweis-band {
         display: flex;
         align-items: center;

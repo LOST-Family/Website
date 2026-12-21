@@ -86,8 +86,13 @@ const apiBaseUrl =
         ? import.meta.env.VITE_API_BASE_URL
         : 'http://localhost:8888';
 
+// „loading“ heißt: Wer angemeldet ist, steht noch nicht fest. Ein erneutes Nachfragen
+// (etwa nach dem Laden der Accounts) setzt es nicht wieder – vorher flackerte dabei die
+// ganze Seite auf „Lädt …“ zurück und Clan-Detailseiten wurden neu aufgebaut (Lauf ui-gefuehl).
+let anmeldungGeprueft = false;
+
 export async function fetchUser() {
-    loading.set(true);
+    if (!anmeldungGeprueft) loading.set(true);
     try {
         const response = await fetch(`${apiBaseUrl}/auth/me`, {
             credentials: 'include',
@@ -102,6 +107,7 @@ export async function fetchUser() {
         console.error('Failed to fetch user:', error);
         internalUser.set(null);
     } finally {
+        anmeldungGeprueft = true;
         loading.set(false);
     }
 }

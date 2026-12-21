@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Skelett from './Skelett.svelte';
     import { onMount } from 'svelte';
     import { user, loading as authLoading } from './auth';
 
@@ -243,7 +244,7 @@
     </section>
 {:else if loading || $authLoading}
     <section class="abschnitt">
-        <p class="hinweis" role="status">Status wird geladen …</p>
+        <Skelett anzahl={6} rund={false} titel="Status wird geladen" />
     </section>
 {:else if statusData}
     <section class="abschnitt">

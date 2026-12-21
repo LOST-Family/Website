@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Skelett from './Skelett.svelte';
+    import { knopfArbeitet } from './knopf';
     // Roster-Listen und F2P-CWL-Aufstellung bearbeiten (seit 01.12.2026,
     // Wunsch der Vize). Die Seite entscheidet nichts: jede Aktion geht über
     // /api/coc/manage/… an den LOST Manager, der Recht und Regeln prüft wie
@@ -86,6 +88,7 @@
     /** Schreibaktion ausführen, Ergebnis melden, danach immer den echten Stand neu laden. */
     async function schreibe(aktion: string, koerper: Record<string, unknown>, neuLaden: () => Promise<void>) {
         if (beschaeftigt) return false;
+        const fertig = knopfArbeitet();
         beschaeftigt = true;
         const a = await frage(aktion, koerper);
         if (a.ok) {
@@ -99,6 +102,7 @@
         }
         await neuLaden();
         beschaeftigt = false;
+        await fertig(a.ok);
         return a.ok;
     }
 
@@ -432,7 +436,7 @@
     </section>
 
     {#if $authLaedt}
-        <p class="hinweis rand">Lädt …</p>
+        <div class="rand"><Skelett anzahl={4} rund={false} titel="Wird geladen" /></div>
     {:else if !$user}
         <section class="rand leer">
             <p>Diese Seite ist für Vize, Anführer und Admins. Bitte erst mit Discord anmelden.</p>
@@ -552,7 +556,7 @@
                         {/if}
                     </div>
                 {:else if f2pLaedt}
-                    <p class="hinweis">Aufstellung wird geladen …</p>
+                    <Skelett anzahl={6} rund={false} titel="Aufstellung wird geladen" />
                 {/if}
             </section>
         {:else}
@@ -610,7 +614,7 @@
                         {@render rosterListe('Abgemeldet', abgemeldet)}
                     </div>
                 {:else if rosterLaedt}
-                    <p class="hinweis">Roster werden geladen …</p>
+                    <Skelett anzahl={6} rund={false} titel="Roster werden geladen" />
                 {:else if !rosterFehler}
                     <p class="hinweis">Es gibt gerade keinen Roster.</p>
                 {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Skelett from './Skelett.svelte';
     import { onMount } from 'svelte';
     import { wappenKlein } from './clanDisplay';
 
@@ -39,7 +40,11 @@
     let loading = true;
     let error: string | null = null;
 
-    onMount(async () => {
+    onMount(laden);
+
+    async function laden() {
+        loading = true;
+        error = null;
         try {
             const [sideClansRes, mainClansRes] = await Promise.all([
                 fetch(`${apiBaseUrl}/api/sideclans`),
@@ -49,7 +54,7 @@
             ]);
 
             if (!sideClansRes.ok || !mainClansRes.ok) {
-                throw new Error('Failed to fetch data from API');
+                throw new Error('Server antwortet gerade nicht');
             }
 
             sideClansHistory = await sideClansRes.json();
@@ -60,7 +65,7 @@
             error = e.message;
             loading = false;
         }
-    });
+    }
 
     // Reactive grouped clans
     $: groupedClans = (() => {
@@ -278,11 +283,14 @@
     </section>
 
     {#if loading}
-        <p class="hinweis rand-x">CWL-Daten werden geladen …</p>
+        <section class="abschnitt gruppe"><Skelett anzahl={5} titel="CWL-Daten werden geladen" /></section>
     {:else if error}
-        <p class="fehler rand-x" role="alert">
-            CWL-Daten konnten nicht geladen werden ({error}).
-        </p>
+        <div class="rand-x fehlerblock">
+            <p class="fehler" role="alert">
+                CWL-Daten konnten nicht geladen werden ({error}). Meist hilft es, es in ein paar Sekunden noch einmal zu versuchen.
+            </p>
+            <button class="knopf zweit klein" on:click={laden}>Erneut laden</button>
+        </div>
     {:else if groupedClans.length === 0}
         <p class="hinweis rand-x">Aktuell sind keine CWL-Daten vorhanden.</p>
     {:else}
@@ -390,6 +398,11 @@
 </div>
 
 <style>
+    .fehlerblock {
+        display: grid;
+        justify-items: start;
+        gap: 12px;
+    }
     .rand-x {
         padding-left: var(--rand);
         padding-right: var(--rand);

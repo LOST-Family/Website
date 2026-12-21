@@ -1,6 +1,7 @@
 <script lang="ts">
     import { fade, scale, slide } from './bewegung';
     import Skelett from './Skelett.svelte';
+    import { knopfArbeitet } from './knopf';
     import { quintOut } from 'svelte/easing';
     import type { GameType } from './auth';
     import {
@@ -113,10 +114,13 @@
         koerper: Record<string, unknown>,
     ) {
         if (!onKickpointAction || kpLaeuft) return;
+        const fertig = knopfArbeitet();
         kpLaeuft = true;
         kpMeldung = null;
+        let ok = false;
         try {
             kpMeldung = await onKickpointAction(aktion, koerper);
+            ok = kpMeldung.ok;
             if (kpMeldung.ok) {
                 kpFormularOffen = false;
                 kpBearbeitet = null;
@@ -129,6 +133,7 @@
             kpMeldung = { ok: false, text: e?.message ?? 'Unbekannter Fehler' };
         } finally {
             kpLaeuft = false;
+            await fertig(ok);
         }
     }
 
@@ -554,6 +559,14 @@
                                                 {#if canManageKickpoints && onKickpointAction && gameType === 'coc' && kp.id}
                                                     <span class="kp-aktionen">
                                                         {#if kpLoeschFrage === kp.id}
+                                                            <!-- Sicherer Weg zuerst, Aktion benannt (DESIGN.md Bestätigungen) -->
+                                                            <button
+                                                                class="kp-knopf"
+                                                                disabled={kpLaeuft}
+                                                                on:click={() =>
+                                                                    (kpLoeschFrage = null)}
+                                                                >Abbrechen</button
+                                                            >
                                                             <button
                                                                 class="kp-knopf kp-knopf-warnung"
                                                                 disabled={kpLaeuft}
@@ -561,14 +574,7 @@
                                                                     kpAusfuehren('remove', {
                                                                         id: kp.id,
                                                                     })}
-                                                                >Wirklich löschen</button
-                                                            >
-                                                            <button
-                                                                class="kp-knopf"
-                                                                disabled={kpLaeuft}
-                                                                on:click={() =>
-                                                                    (kpLoeschFrage = null)}
-                                                                >Nein</button
+                                                                >Kickpunkt löschen</button
                                                             >
                                                         {:else}
                                                             <button
