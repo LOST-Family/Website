@@ -326,4 +326,6 @@
             justify-self: center;
         }
     }
+    /* letzte Zeile auf dem Brett ohne Haarlinie (die Brettkante schließt ab) */
+    .hm-liste > li:last-child { border-bottom: 0; }
 </style>

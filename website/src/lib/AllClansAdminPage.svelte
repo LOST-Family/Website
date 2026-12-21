@@ -222,4 +222,6 @@
         .nr { display: none; }
         .clan { grid-template-columns: 40px minmax(0, 1fr) 16px; }
     }
+    /* letzte Zeile auf dem Brett ohne Haarlinie (die Brettkante schließt ab) */
+    .hm-liste > li:last-child { border-bottom: 0; }
 </style>
