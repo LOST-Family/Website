@@ -2,7 +2,8 @@
    (website-neu, dieselbe Datei wie die statischen Seiten, in index.html verlinkt).
    Hier nur, was die Svelte-Seite zusätzlich braucht. */
 #app { width: 100%; min-height: 100vh; display: flex; flex-direction: column; }
-#app > main { flex: 1; }
+/* Fuß beginnt unter dem ersten Bildschirm: wächst der Inhalt beim Laden, springt nichts Sichtbares (Lauf ui-gefuehl) */
+#app > main { flex: 1; min-height: calc(100vh - 72px); min-height: calc(100svh - 72px); }
 body.no-scroll { overflow: hidden; }
 
 /* Skelett statt „wird geladen …“ (Lauf ui-gefuehl, 21.12.2026; DESIGN.md „Gefühlte Geschwindigkeit“).

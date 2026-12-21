@@ -9,6 +9,7 @@
     // Benutzer zu sehen bekommt.
     import { onMount } from 'svelte';
     import { slide, fade } from './bewegung';
+    import { knopfArbeitet } from './knopf';
 
     export let apiBaseUrl: string;
     export let clanTag: string;
@@ -494,9 +495,11 @@
     }
 
     async function loeschen(id: number) {
+        const fertig = knopfArbeitet();
         speichert = true;
         const ergebnis = await aktion('remove', { id });
         speichert = false;
+        await fertig(ergebnis.ok);
         loeschKandidat = null;
         meldung = { art: ergebnis.ok ? 'ok' : 'fehler', text: ergebnis.text };
         if (ergebnis.ok) await laden_();
@@ -956,21 +959,22 @@
                                     {#if canManage}
                                         <footer>
                                             {#if loeschKandidat === e.id}
+                                                <!-- Frage nennt das Ding, sicherer Weg zuerst, Aktion benannt -->
                                                 <span class="le-frage"
-                                                    >Wirklich löschen?</span
-                                                >
-                                                <button
-                                                    class="le-knopf gefahr"
-                                                    on:click={() =>
-                                                        loeschen(e.id)}
-                                                    disabled={speichert}
-                                                    >Ja, löschen</button
+                                                    >Erinnerung löschen? Lässt sich nicht rückgängig machen.</span
                                                 >
                                                 <button
                                                     class="le-knopf"
                                                     on:click={() =>
                                                         (loeschKandidat = null)}
                                                     >Abbrechen</button
+                                                >
+                                                <button
+                                                    class="le-knopf gefahr"
+                                                    on:click={() =>
+                                                        loeschen(e.id)}
+                                                    disabled={speichert}
+                                                    >Erinnerung löschen</button
                                                 >
                                             {:else}
                                                 <button

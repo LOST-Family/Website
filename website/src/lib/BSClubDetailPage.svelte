@@ -353,7 +353,10 @@
             <section class="bereich">
                 <div class="werkzeug">
                     <h2 class="titel-m">{filteredMembers.length} Mitglieder</h2>
-                    <input class="suche" type="search" aria-label="Mitglieder suchen" placeholder="Name oder Tag suchen" bind:value={searchQuery} />
+                    <label class="suchfeld">
+                        <span class="such-etikett">Mitglieder suchen</span>
+                        <input class="suche" type="search" placeholder="Name oder Tag, z. B. #2PQ…" autocomplete="off" bind:value={searchQuery} />
+                    </label>
                 </div>
 
                 <div class="liste mitglieder">
@@ -390,7 +393,11 @@
                             <span class="mono troph">{(member.trophies || 0).toLocaleString('de-DE')}</span>
                         </button>
                     {:else}
-                        <p class="hinweis">Keine Mitglieder gefunden.</p>
+                        {#if searchQuery.trim()}
+                            <p class="hinweis">Niemand passt zu „{searchQuery.trim()}“. Name oder Tag (mit oder ohne #) genügen – auch Teile davon.</p>
+                        {:else}
+                            <p class="hinweis">In diesem Club ist gerade niemand eingetragen.</p>
+                        {/if}
                     {/each}
                 </div>
             </section>
@@ -501,6 +508,15 @@
         min-width: 240px;
         padding: 4px 0;
     }
+    /* Beschriftung über dem Feld statt nur Platzhalter (DESIGN.md Bedien-Regeln) */
+    .suchfeld {
+        display: grid;
+        gap: 2px;
+    }
+    .such-etikett {
+        color: var(--leise);
+        font-size: var(--t-s);
+    }
     .suche:focus-visible {
         outline: none;
         border-color: var(--akzent);
@@ -608,7 +624,8 @@
             grid-column: 3;
             grid-row: 1;
         }
-        .suche {
+        .suche,
+        .suchfeld {
             width: 100%;
         }
     }

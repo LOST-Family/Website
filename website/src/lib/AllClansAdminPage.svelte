@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Skelett from './Skelett.svelte';
     import { onMount, createEventDispatcher } from 'svelte';
     import { user, loading as authLoading } from './auth';
     import { getClanColor, getClanBadgeUrl } from './clanDisplay';
@@ -114,7 +115,7 @@
 
 {#if loading}
     <section class="abschnitt">
-        <p class="hinweis" role="status">Clans werden geladen …</p>
+        <Skelett anzahl={8} titel="Clans werden geladen" />
     </section>
 {:else if error}
     <section class="abschnitt">

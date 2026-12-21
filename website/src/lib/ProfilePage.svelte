@@ -259,7 +259,7 @@
             <span class="sk rund sk-avatar"></span>
             <div class="wer"><span class="sk sk-name"></span><span class="sk sk-unter"></span></div>
         </section>
-        <section class="abschnitt spiel"><Skelett anzahl={3} titel="Profil wird geladen" /></section>
+        <section class="abschnitt spiel"><Skelett anzahl={2} hoch titel="Profil wird geladen" /></section>
     {:else if !displayUser}
         <section class="seitenkopf">
             <h1 class="d">
@@ -330,7 +330,7 @@
                     </div>
 
                     {#if accountsLoading || !hasInitialFetched}
-                        <Skelett anzahl={2} titel="Accounts werden geladen" />
+                        <Skelett anzahl={2} hoch titel="Accounts werden geladen" />
                     {:else if liste.length === 0}
                         <p class="hinweis">
                             Keine {spiel.leer} verknüpft. Verknüpfen kannst du sie auf unserem Discord-Server.

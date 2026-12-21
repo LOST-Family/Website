@@ -242,7 +242,7 @@
             {/if}
         {/if}
     </section>
-{:else if loading || $authLoading}
+{:else if (loading && !statusData) || $authLoading}
     <section class="abschnitt">
         <Skelett anzahl={6} rund={false} titel="Status wird geladen" />
     </section>
@@ -250,7 +250,8 @@
     <section class="abschnitt">
         <div class="abschnitt-kopf">
             <h2 class="d">Dienste</h2>
-            <button class="knopf zweit klein" on:click={fetchData}>Aktualisieren</button>
+            <!-- Aktualisieren lässt die Tabelle stehen und zeigt die Arbeit am Knopf (vorher wich alles dem Ladetext) -->
+            <button class="knopf zweit klein" class:arbeitet={loading} aria-busy={loading} on:click={fetchData}>Aktualisieren</button>
         </div>
         <table class="tabelle">
             <thead>

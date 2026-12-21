@@ -8,6 +8,8 @@
     export let anzahl = 5;
     export let rund = true;
     export let titel = 'Wird geladen';
+    /** Zeilen höher als eine Listenzeile (z. B. Account-Karten), in px */
+    export let hoch = false;
 </script>
 
 <div class="skelett" role="status" aria-busy="true">
@@ -15,7 +17,7 @@
     {#if art === 'zeilen'}
         <div class="sk-liste" aria-hidden="true">
             {#each Array(anzahl) as _, i}
-                <div class="sk-zeile" class:ohne-bild={!rund}>
+                <div class="sk-zeile" class:ohne-bild={!rund} class:hoch>
                     {#if rund}<span class="sk rund bild"></span>{/if}
                     <span class="mitte">
                         <span class="sk name" class:w1={i % 4 === 0} class:w2={i % 4 === 1} class:w3={i % 4 === 2} class:w4={i % 4 === 3}></span>
@@ -64,6 +66,11 @@
     }
     .sk-zeile.ohne-bild {
         grid-template-columns: minmax(0, 1fr) 96px;
+    }
+    /* Account-Karten im Konto: Kopfzeile plus Kennzahlen darunter */
+    .sk-zeile.hoch {
+        min-height: 184px;
+        align-items: start;
     }
     .bild {
         width: 44px;
