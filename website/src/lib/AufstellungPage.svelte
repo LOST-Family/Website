@@ -528,8 +528,7 @@
                                         {#if team.clanName}<span class="unter">{team.clanName}</span>{/if}
                                     </div>
                                     <div class="groesse" class:zu-viel={voll}>
-                                        <b>{spieler.length}</b>
-                                        <span>
+                                        <b>{spieler.length}</b>{' '}<span>
                                             {#if team.maxKader > 0}von {team.maxKader} im Kader{#if voll}, {spieler.length - team.maxKader} zu viel{/if}{:else}kein Kader festgelegt{/if}
                                         </span>
                                     </div>
@@ -739,7 +738,7 @@
             <div class="groesse"><b>{liste.length}</b></div>
         </header>
         {#if liste.length === 0}
-            <p class="af-hinweis">Niemand.</p>
+            <p class="af-hinweis">{titel === 'Dabei' ? 'Noch niemand angemeldet.' : 'Niemand abgemeldet.'}</p>
         {:else}
             <ul class="af-liste">
                 {#each liste as t (t.tag)}
@@ -997,13 +996,14 @@
     .groesse {
         text-align: right;
     }
-    /* Die wichtigste Zahl am größten, Ziffern gleich breit; „zu viel“ steht in Worten, nicht nur in Farbe */
+    /* Zahl fett mit gleich breiten Ziffern in einer Zeile mit „von 17 im Kader“ (höchstens drei Schriftgrößen je
+       Bildschirm); „zu viel“ steht in Worten, nicht nur in Farbe */
     .groesse b {
-        display: block;
         font-weight: 700;
-        font-size: 2.25rem;
-        line-height: 1;
+        font-size: var(--h-m);
+        line-height: 1.2;
         font-variant-numeric: tabular-nums;
+        color: var(--text);
     }
     .groesse span {
         font-size: var(--h-s);
@@ -1025,6 +1025,7 @@
     }
     .af-hinweis {
         color: var(--leise);
+        font-size: var(--h-s);
         padding: 12px 0;
     }
     .zeile-cwl {

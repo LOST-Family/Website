@@ -325,6 +325,10 @@
     {#if loading}
         <div class="skelett cw-sk" role="status">
             <span class="nur-vorleser">CWL-Daten werden geladen …</span>
+            <div class="cw-leiste" aria-hidden="true">
+                <span class="hm-sk cw-sk-sprung"></span>
+                <span class="hm-sk cw-sk-knopf"></span>
+            </div>
             <div class="hm-tafel cw-tafel" aria-hidden="true">
                 {#each Array(2) as _, g}
                     <div class="cw-familie">
@@ -359,7 +363,7 @@
                 </ul>
             </nav>
             <button type="button" class="knopf zweit klein cw-verlauf-knopf" aria-controls="cw-tafel" aria-expanded={verlaufZeigen} on:click={() => (verlaufZeigen = !verlaufZeigen)}>
-                {verlaufZeigen ? 'Nur die aktuelle Saison' : 'Auch die Saisons davor'}
+                {verlaufZeigen ? 'Ältere Saisons ausblenden' : 'Ältere Saisons zeigen'}
             </button>
         </div>
 
@@ -660,6 +664,17 @@
     }
 
     /* Skelett in der Form der Tafel */
+    .cw-sk-sprung {
+        width: min(720px, 100%);
+        height: 28px;
+        margin: 8px 0;
+    }
+    .cw-sk-knopf {
+        display: none;
+        width: 220px;
+        height: 44px;
+        border-radius: 999px;
+    }
     .cw-sk-titel {
         width: 180px;
         height: 1.4em;
@@ -815,6 +830,9 @@
         }
         .cw-strich {
             padding-left: 0;
+        }
+        .cw-sk-knopf {
+            display: block;
         }
         .cw-sk-zeile {
             grid-template-columns: 1fr;
