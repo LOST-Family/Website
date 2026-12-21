@@ -368,7 +368,7 @@
         } catch {
             return {
                 ok: false,
-                text: 'Die Anfrage kam nicht durch — Verbindung prüfen und erneut versuchen.',
+                text: 'Die Anfrage kam nicht durch. Verbindung prüfen und erneut versuchen.',
             };
         }
     }
@@ -387,7 +387,7 @@
         if (g.includes('must be admin or leader to modify a coleader'))
             return 'Den Rang eines Vize ändern darf nur ein Admin oder der Anführer.';
         if (g.includes('insufficient permissions'))
-            return 'Dazu fehlen dir die Rechte in diesem Clan — nötig ist Vize oder höher.';
+            return 'Dazu fehlen dir die Rechte in diesem Clan, nötig ist Vize oder höher.';
         if (g.includes('player is not linked'))
             return 'Dieser Spieler ist mit keinem Discord-Konto verknüpft.';
         if (g.includes('player is not in a clan'))
@@ -395,13 +395,13 @@
         if (g.includes('invalid role'))
             return 'Diesen Rang gibt es nicht.';
         if (g.includes('clan config must be set first'))
-            return 'Für diesen Clan sind noch keine Kickpunkt-Regeln hinterlegt — erst /clanconfig setzen.';
+            return 'Für diesen Clan sind noch keine Kickpunkt-Regeln hinterlegt. Erst /clanconfig setzen.';
         if (g.includes('kickpoint not found'))
-            return 'Diesen Kickpunkt gibt es nicht mehr — vermutlich hat ihn jemand anderes gerade gelöscht.';
+            return 'Diesen Kickpunkt gibt es nicht mehr, vermutlich hat ihn jemand anderes gerade gelöscht.';
         if (g.includes('invalid date format'))
             return 'Das Datum konnte nicht gelesen werden.';
         if (g.includes('player of this kickpoint is not in a clan'))
-            return 'Der Spieler steht in keinem Clan — diesen Kickpunkt kann nur ein Admin anfassen.';
+            return 'Der Spieler steht in keinem Clan, diesen Kickpunkt kann nur ein Admin anfassen.';
         if (g.includes('player not found or not in a clan'))
             return 'Dieser Spieler steht in keinem Clan.';
         if (status === 502 || status === 503)
@@ -463,7 +463,7 @@
             // niemandem weiterhelfen.
             return {
                 ok: false,
-                text: 'Die Anfrage kam nicht durch — Verbindung prüfen und erneut versuchen.',
+                text: 'Die Anfrage kam nicht durch. Verbindung prüfen und erneut versuchen.',
             };
         }
     }

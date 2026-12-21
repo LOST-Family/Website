@@ -451,7 +451,7 @@
                 return {
                     ok: true,
                     text: daten?.warning
-                        ? `${daten?.message ?? 'Erledigt'} — ${daten.warning}`
+                        ? `${daten?.message ?? 'Erledigt'}. ${daten.warning}`
                         : (daten?.message ?? 'Erledigt'),
                 };
             }
@@ -517,7 +517,7 @@
     <div class="le-titel">
         <h2>Automatische Erinnerungen</h2>
         <p class="unter">
-            Was der Bot von selbst postet und bestraft – für diesen Clan und
+            Was der Bot von selbst postet und bestraft, für diesen Clan und
             seine CWL-Ableger.
         </p>
     </div>
@@ -642,7 +642,7 @@
                                 Kanal
                                 <select bind:value={fKanal}>
                                     <option value=""
-                                        >— bitte auswählen —</option
+                                        >Bitte auswählen</option
                                     >
                                     {#each kanalAuswahl as [kategorie, liste]}
                                         <optgroup label={kategorie}>
@@ -666,7 +666,7 @@
                                     Kickpunktgrund
                                     <select bind:value={fGrund}>
                                         <option value=""
-                                            >— bitte auswählen —</option
+                                            >Bitte auswählen</option
                                         >
                                         {#each kickpointReasons as g}
                                             <option value={g.name}
@@ -887,7 +887,7 @@
                             <span class="le-tag">{tag}</span>
                             {#if !liste[0].clanTagValid}
                                 <span class="le-warnung"
-                                    >ungültiger Clan-Tag — diese Events können
+                                    >ungültiger Clan-Tag: diese Events können
                                     nie feuern</span
                                 >
                             {/if}
@@ -1232,6 +1232,7 @@
     }
     .le-karte dd small {
         display: block;
+        font-size: var(--h-s);
         color: var(--leise);
     }
     .le-karte footer {

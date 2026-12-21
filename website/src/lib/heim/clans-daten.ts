@@ -70,8 +70,8 @@ export function freiWort(mitglieder: number | null, plaetze: number): string {
 
 /** Bedingung auf dem Wimpel: CoC nach Rathaus, CR/BS nach Trophäen. */
 export function bedingungWort(spiel: ClanSpiel, rathaus: number | null | undefined, trophaeen: number | null | undefined): string {
-    if (spiel === 'coc') return rathaus ? `ab Rathaus ${rathaus}` : '';
-    return trophaeen ? `ab ${trophaeen.toLocaleString('de-DE')} Pok.` : '';
+    if (spiel === 'coc') return rathaus ? `ab Rathaus ${rathaus}` : 'jedes Rathaus';
+    return trophaeen ? `ab ${trophaeen.toLocaleString('de-DE')} Pok.` : 'ohne Pokalgrenze';
 }
 
 export interface ClanGruppe<T> {

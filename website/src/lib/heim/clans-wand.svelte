@@ -5,7 +5,7 @@
         pfad: string;
         wappen: { src: string; srcset?: string } | null;
         mitglieder: number | null;
-        /** undefined = wird noch geholt (Platz bleibt reserviert), '' = keine */
+        /** undefined = wird noch geholt (Platz bleibt reserviert) */
         bedingung: string | undefined;
     }
 </script>
@@ -54,7 +54,7 @@
                     {/if}
                     <span class="wz-name">{c.name}</span>
                     <span class="wz-zeile wz-bed">
-                        {#if c.bedingung === undefined}<span class="wz-sk" aria-hidden="true"></span>{:else if c.bedingung}{c.bedingung}{:else}offen für alle{/if}
+                        {#if c.bedingung === undefined}<span class="wz-sk" aria-hidden="true"></span>{:else}{c.bedingung}{/if}
                     </span>
                     <span class="wz-zeile wz-zahl">
                         {#if c.mitglieder === null}&nbsp;{:else}<span class="nur-vorleser">Mitglieder: </span>{c.mitglieder} von {plaetze}{/if}

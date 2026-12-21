@@ -157,22 +157,36 @@
         }
     }
 
-    function handleKeydown(e: KeyboardEvent) {
-        if (e.key === 'Escape') onClose();
+    // Fokus beim Öffnen ins Fenster (Schließen-Knopf), beim Schließen zurück auf die Zeile,
+    // von der es kam; Esc schließt auch, wenn der Fokus noch draußen war.
+    function fokusHinein(knopf: HTMLElement) {
+        const vorher = document.activeElement as HTMLElement | null;
+        knopf.focus({ preventScroll: true });
+        return {
+            destroy() {
+                if (vorher && document.contains(vorher)) vorher.focus({ preventScroll: true });
+            },
+        };
+    }
+    function fensterTaste(e: KeyboardEvent) {
+        if (isOpen && player && e.key === 'Escape') onClose();
     }
 </script>
+
+<svelte:window on:keydown={fensterTaste} />
 
 {#if isOpen && player}
     <div
         class="modal-backdrop"
         on:click|self={onClose}
-        on:keydown={handleKeydown}
-        role="button"
-        tabindex="-1"
+        role="presentation"
         transition:fade={{ duration: 150 }}
     >
         <div
             class="modal-content"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="spieler-name"
             transition:scale={{
                 duration: 200,
                 opacity: 0,
@@ -182,6 +196,7 @@
         >
             <button
                 class="close-modal"
+                use:fokusHinein
                 on:click={onClose}
                 aria-label="Schließen"
                 title="Schließen"
@@ -234,7 +249,7 @@
                         {/if}
                         <div class="player-titles">
                             <div class="title-with-link">
-                                <h2>
+                                <h2 id="spieler-name">
                                     {player.nameDB || player.name}
                                 </h2>
                                 {#if player.userId && onNavigateToProfile && isAdmin}
