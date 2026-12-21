@@ -151,6 +151,15 @@
     .kk-tag {
         font-size: 0.875rem;
     }
+    /* sehr schmale Handys: das Band darf umbrechen statt über den Rand zu ragen */
+    .kk-unter .hm-band {
+        max-width: 100%;
+    }
+    @media (max-width: 380px) {
+        .kk-unter .hm-band {
+            white-space: normal;
+        }
+    }
     .kk-beschr {
         grid-area: beschr;
         margin-top: 16px;
