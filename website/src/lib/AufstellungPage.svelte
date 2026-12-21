@@ -427,30 +427,31 @@
     });
 </script>
 
-<div class="aufstellung">
-    <section class="seitenkopf">
-        <h1 class="d">Aufstellung</h1>
-        <p class="neben">
-            F2P-CWL-Teams und Roster-Listen bearbeiten. Es gilt derselbe Stand wie bei /f2pcwl und /roster im Discord.
+<div class="hm-seite aufstellung">
+    <header class="hm-kopf af-kopf">
+        <h1 class="hm-titel mittel">Aufstellung</h1>
+        <p class="hm-satz">
+            F2P-CWL-Teams und Roster-Listen bearbeiten. Es gilt derselbe Stand wie bei <span class="af-befehl">/f2pcwl</span> und
+            <span class="af-befehl">/roster</span> im Discord.
         </p>
-    </section>
+    </header>
 
     {#if $authLaedt}
-        <div class="rand"><Skelett anzahl={4} rund={false} titel="Wird geladen" /></div>
+        <div class="af-sk"><Skelett anzahl={4} rund={false} titel="Wird geladen" /></div>
     {:else if !$user}
-        <section class="rand leer">
+        <section class="leer">
             <p>Diese Seite ist für Vize, Anführer und Admins. Bitte erst mit Discord anmelden.</p>
             <button type="button" class="knopf" on:click={login}>Mit Discord anmelden</button>
         </section>
     {:else if verweigert}
-        <section class="rand leer">
+        <section class="leer">
             <p>
                 Das dürfen nur Vize, Anführer und Admins eines LOST-Clans in Clash of Clans – dieselbe Regel wie bei
                 /roster und /f2pcwl im Discord.
             </p>
         </section>
     {:else}
-        <nav class="reiter" aria-label="Bereich">
+        <nav class="hm-reiter af-reiter" aria-label="Bereich">
             <button type="button" class:aktiv={reiter === 'f2p'} aria-pressed={reiter === 'f2p'} on:click={() => wechsle('f2p')}
                 >F2P-CWL</button
             >
@@ -463,7 +464,7 @@
         </nav>
 
         {#if reiter === 'f2p'}
-            <section class="rand inhalt" aria-busy={f2pLaedt}>
+            <section class="inhalt" aria-busy={f2pLaedt}>
                 {#if f2pFehler}
                     <p class="fehler" role="alert">{f2pFehler}</p>
                 {/if}
@@ -484,7 +485,7 @@
                                 Trockenlauf: Der Bot schreibt mit und postet nichts.
                             {:else}
                                 Die Saison ist scharf. Teamrollen auf Discord gleicht der Bot erst mit
-                                <span class="mono">/f2pcwl uebernehmen</span> an, die Website setzt keine Rollen.
+                                <span class="af-befehl">/f2pcwl uebernehmen</span> an, die Website setzt keine Rollen.
                             {/if}
                         </p>
                     </div>
@@ -527,16 +528,15 @@
                                         {#if team.clanName}<span class="unter">{team.clanName}</span>{/if}
                                     </div>
                                     <div class="groesse" class:zu-viel={voll}>
-                                        <b>{spieler.length}</b>
-                                        <span>
-                                            {#if team.maxKader > 0}von {team.maxKader} im Kader{:else}kein Kader festgelegt{/if}
+                                        <b>{spieler.length}</b>{' '}<span>
+                                            {#if team.maxKader > 0}von {team.maxKader} im Kader{#if voll}, {spieler.length - team.maxKader} zu viel{/if}{:else}kein Kader festgelegt{/if}
                                         </span>
                                     </div>
                                 </header>
                                 {#if spieler.length === 0}
-                                    <p class="hinweis">Noch niemand eingeteilt.</p>
+                                    <p class="af-hinweis">Noch niemand eingeteilt.</p>
                                 {:else}
-                                    <ul class="liste">
+                                    <ul class="af-liste">
                                         {#each spieler as s (s.tag)}
                                             {@render cwlZeile(s)}
                                         {/each}
@@ -547,7 +547,7 @@
                         {#if ohneTeam.length}
                             <section class="team">
                                 <header class="team-kopf"><h2>Ohne konfiguriertes Team</h2></header>
-                                <ul class="liste">
+                                <ul class="af-liste">
                                     {#each ohneTeam as s (s.tag)}
                                         {@render cwlZeile(s)}
                                     {/each}
@@ -560,7 +560,7 @@
                 {/if}
             </section>
         {:else}
-            <section class="rand inhalt" aria-busy={rosterLaedt}>
+            <section class="inhalt" aria-busy={rosterLaedt}>
                 {#if rosterFehler}
                     <p class="fehler" role="alert">{rosterFehler}</p>
                 {/if}
@@ -616,7 +616,7 @@
                 {:else if rosterLaedt}
                     <Skelett anzahl={6} rund={false} titel="Roster werden geladen" />
                 {:else if !rosterFehler}
-                    <p class="hinweis">Es gibt gerade keinen Roster.</p>
+                    <p class="af-hinweis">Es gibt gerade keinen Roster.</p>
                 {/if}
             </section>
         {/if}
@@ -738,9 +738,9 @@
             <div class="groesse"><b>{liste.length}</b></div>
         </header>
         {#if liste.length === 0}
-            <p class="hinweis">Niemand.</p>
+            <p class="af-hinweis">{titel === 'Dabei' ? 'Noch niemand angemeldet.' : 'Niemand abgemeldet.'}</p>
         {:else}
-            <ul class="liste">
+            <ul class="af-liste">
                 {#each liste as t (t.tag)}
                     <li class="zeile-roster" class:auf={offen === t.tag}>
                         <button
@@ -786,9 +786,22 @@
 {/snippet}
 
 <style>
-    .rand {
-        padding-left: var(--rand);
-        padding-right: var(--rand);
+    /* Arbeitsfläche im Vereinsheim (Lauf vereinsheim-rest/cwl, 21.12.2026): dieselben Farben, Schrift und Kanten
+       wie die Tafeln, aber ruhig – keine Tafel, kein Papier, kaum Bewegung, Listen bleiben dicht. Nur der Block
+       „Spieler eintragen“ (die eine Hauptaktion) liegt auf einem Brett. */
+    .af-kopf {
+        padding-bottom: 32px;
+    }
+    .af-befehl {
+        font-weight: 700;
+        color: var(--text);
+        white-space: nowrap;
+    }
+    .af-reiter {
+        margin-bottom: 0;
+    }
+    .af-sk {
+        padding-top: 32px;
     }
     .leer {
         padding-top: 48px;
@@ -816,9 +829,10 @@
         flex: 1;
         min-width: 260px;
         color: var(--leise);
-        font-size: 0.9375rem;
+        font-size: var(--h-s);
         max-width: 64ch;
         padding-bottom: 10px;
+        text-wrap: pretty;
     }
     .af-feld {
         display: flex;
@@ -834,7 +848,7 @@
     }
     .label {
         color: var(--leise);
-        font-size: var(--t-s);
+        font-size: var(--h-s);
     }
     select,
     input[type='text'] {
@@ -854,20 +868,35 @@
         background: var(--fl);
         color: var(--text);
     }
+    select:hover:not(:disabled),
+    input[type='text']:hover {
+        box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.6);
+    }
+    select:focus-visible,
+    input[type='text']:focus-visible {
+        outline: 2px solid var(--akzent);
+        outline-offset: 2px;
+    }
     select:disabled {
         opacity: 0.6;
     }
+    /* Die eine Hauptaktion auf einem ruhigen Brett (Holz mit Haarlinie, keine Rahmenleiste) */
     .hinzu {
-        border-top: 1px solid var(--linie);
-        border-bottom: 1px solid var(--linie);
-        padding: 24px 0;
+        background: var(--fl);
+        border-radius: var(--radius);
+        box-shadow: inset 0 0 0 1px var(--linie);
+        padding: 20px 24px 24px;
         margin-bottom: 48px;
         max-width: 640px;
     }
     .hinzu h2 {
-        font-size: var(--t-l);
-        font-weight: 600;
+        font-size: var(--h-m);
+        font-weight: 700;
         margin-bottom: 12px;
+    }
+    .hinzu input[type='text'],
+    .hinzu select {
+        background: var(--bg);
     }
     .reihe {
         display: flex;
@@ -896,7 +925,7 @@
         transition: background var(--t-fast) var(--ease);
     }
     .treffer button:hover {
-        background: rgba(255, 255, 255, 0.05);
+        background: rgb(242 233 216 / 0.05);
     }
     .gewaehlt {
         display: flex;
@@ -926,9 +955,10 @@
         gap: 6px;
     }
     .umschalter button.aktiv {
-        background: rgba(255, 255, 255, 0.1);
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+        background: rgb(242 233 216 / 0.1);
+        box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.55);
         color: var(--text);
+        font-weight: 700;
     }
     .haken {
         width: 14px;
@@ -952,12 +982,12 @@
         align-items: flex-end;
         gap: 16px;
         padding-bottom: 12px;
+        border-bottom: 1px solid var(--gold-linie);
     }
     .team-kopf h2 {
-        font-size: var(--t-xl);
-        font-weight: 600;
-        letter-spacing: -0.02em;
-        line-height: 1.1;
+        font-size: var(--h-m);
+        font-weight: 700;
+        line-height: 1.2;
     }
     .team-kopf .unter {
         display: block;
@@ -966,25 +996,37 @@
     .groesse {
         text-align: right;
     }
+    /* Zahl fett mit gleich breiten Ziffern in einer Zeile mit „von 17 im Kader“ (höchstens drei Schriftgrößen je
+       Bildschirm); „zu viel“ steht in Worten, nicht nur in Farbe */
     .groesse b {
-        display: block;
-        font-family: Mono, monospace;
-        font-weight: 400;
-        font-size: var(--t-zahl);
-        line-height: 1;
+        font-weight: 700;
+        font-size: var(--h-m);
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        color: var(--text);
     }
     .groesse span {
-        font-size: var(--t-s);
+        font-size: var(--h-s);
         color: var(--leise);
     }
     .groesse.zu-viel b,
     .groesse.zu-viel span {
-        color: #ffb4a8;
+        color: var(--af-warn);
     }
-    .liste {
+    .aufstellung {
+        --af-warn: #f0a890;
+        --af-warn-linie: #d9826b;
+        padding-bottom: 32px;
+    }
+    .af-liste {
         list-style: none;
         margin: 0;
         padding: 0;
+    }
+    .af-hinweis {
+        color: var(--leise);
+        font-size: var(--h-s);
+        padding: 12px 0;
     }
     .zeile-cwl {
         display: grid;
@@ -1001,13 +1043,23 @@
         gap: 2px;
     }
     .name {
-        font-size: var(--t-m);
-        font-weight: 600;
+        font-size: var(--h-s);
+        font-weight: 700;
         overflow-wrap: anywhere;
+    }
+    .wer .unter {
+        font-size: var(--h-s);
+        color: var(--leise);
+        font-variant-numeric: tabular-nums;
+    }
+    .wer .unter .mono,
+    .gewaehlt .mono,
+    .treffer .mono {
+        font-size: 0.8125rem;
     }
     .team-wahl select {
         padding: 6px 10px;
-        font-size: 0.9375rem;
+        font-size: var(--h-s);
     }
     .weg,
     .schliessen {
@@ -1023,15 +1075,19 @@
     .weg:hover,
     .schliessen:hover {
         color: var(--text);
-        background: rgba(255, 255, 255, 0.06);
+        background: rgb(242 233 216 / 0.07);
     }
     .bestaetigen {
         grid-column: 1 / -1;
         padding: 8px 0 12px;
     }
     .gefahr {
-        color: #ffb4a8;
-        box-shadow: inset 0 0 0 1px #ff8a7a;
+        color: var(--af-warn);
+        box-shadow: inset 0 0 0 1px var(--af-warn-linie);
+    }
+    .gefahr:hover:not(:disabled) {
+        background: rgb(217 130 107 / 0.12);
+        box-shadow: inset 0 0 0 1px var(--af-warn);
     }
     .zeile-roster {
         border-bottom: 1px solid var(--linie);
@@ -1047,7 +1103,10 @@
         transition: background var(--t-fast) var(--ease);
     }
     .klappe:hover:not(:disabled) {
-        background: rgba(255, 255, 255, 0.05);
+        background: rgb(242 233 216 / 0.05);
+    }
+    .zeile-roster.auf .klappe {
+        background: rgb(242 233 216 / 0.05);
     }
     .klappe:disabled {
         cursor: default;
@@ -1075,22 +1134,26 @@
         gap: 12px;
         padding: 12px 8px 12px 16px;
         border-radius: var(--radius);
-        background: var(--fl);
-        box-shadow: inset 0 0 0 1px var(--eis);
+        background: var(--holz-tafel);
+        box-shadow:
+            inset 0 0 0 1px var(--gold-linie),
+            0 8px 24px rgb(10 7 4 / 0.45);
         color: var(--text);
         z-index: 30;
     }
     .meldung p {
-        font-size: 0.9375rem;
+        font-size: var(--h-s);
     }
     .meldung p + p {
         margin-top: 6px;
     }
     .meldung.fehlschlag {
-        box-shadow: inset 0 0 0 1px #ff8a7a;
+        box-shadow:
+            inset 0 0 0 1px var(--af-warn-linie),
+            0 8px 24px rgb(10 7 4 / 0.45);
     }
     .meldung.fehlschlag > div > p:first-child {
-        color: #ffb4a8;
+        color: var(--af-warn);
     }
     .sr {
         position: absolute;
@@ -1110,6 +1173,9 @@
         }
         .kopfzeile .af-feld {
             width: 100%;
+        }
+        .hinzu {
+            padding: 16px 16px 20px;
         }
     }
 </style>
