@@ -1,6 +1,9 @@
 <script lang="ts">
+    import { tick } from 'svelte';
     import { discordText } from './formatierung';
     import { discordIdAus } from './suche';
+    import Bestaetigung from './Bestaetigung.svelte';
+    import Skelett from './Skelett.svelte';
     /**
      * Verwaltung der Ticket-Panels, Menüs und der Sperrliste eines Servers.
      *
@@ -122,6 +125,10 @@
     let ladeFehler: string | null = null;
 
     let beschaeftigt = false;
+    // Der Knopf, der die laufende Aktion ausgelöst hat: zeigt den Kreisel und bekommt
+    // danach den Fokus zurück (das gesperrte fieldset nimmt ihn sonst weg).
+    let ausloeser: HTMLElement | null = null;
+    let dialog: Bestaetigung;
     let meldung: string | null = null;
     let aktionsFehler: string | null = null;
     let meldungZeitgeber: ReturnType<typeof setTimeout> | null = null;
@@ -295,9 +302,14 @@
         koerper: Record<string, unknown>,
     ): Promise<boolean> {
         if (beschaeftigt) return false;
+        // Kam die Aktion über den Bestätigungsdialog, ist der eigentliche Knopf der, der ihn öffnete
+        const knopf = document.activeElement?.closest('dialog') ? dialog.ausloeser() : document.activeElement;
+        ausloeser = knopf instanceof HTMLButtonElement && knopf.closest('.verwaltung') ? knopf : null;
+        ausloeser?.classList.add('arbeitet');
         beschaeftigt = true;
         aktionsFehler = null;
         meldung = null;
+        let ok = false;
         try {
             const antwort = await verwaltungAktion(apiBaseUrl, aktion, {
                 guild: guildId,
@@ -305,6 +317,7 @@
             });
             meldungZeigen(antwort.meldung);
             await laden(true);
+            ok = true;
             return true;
         } catch (e) {
             aktionsFehler =
@@ -312,6 +325,20 @@
             return false;
         } finally {
             beschaeftigt = false;
+            const k = ausloeser;
+            ausloeser = null;
+            if (k) {
+                k.classList.remove('arbeitet');
+                await tick();
+                if (k.isConnected) {
+                    k.focus({ preventScroll: true });
+                    // Puls zum Bestätigen: einmal kurz, nur bei Erfolg
+                    if (ok) {
+                        k.classList.add('puls');
+                        setTimeout(() => k.classList.remove('puls'), 450);
+                    }
+                }
+            }
         }
     }
 
@@ -423,8 +450,19 @@
         aktionsFehler = null;
     }
 
-    function panelSchliessen() {
-        if (panelUngespeichert && !confirm('Ungespeicherte Änderungen verwerfen?'))
+    async function panelSchliessen() {
+        if (
+            panelUngespeichert &&
+            !(await dialog.frage({
+                titel: 'Änderungen verwerfen?',
+                vor: 'Deine Änderungen am Panel ',
+                objekt: panel?.name ?? '',
+                nach: ' sind noch nicht gespeichert.',
+                folge: 'Verwirfst du sie, bleibt das Panel, wie es war.',
+                aktion: 'Änderungen verwerfen',
+                gefahr: true,
+            }))
+        )
             return;
         panelId = null;
         entwurf = null;
@@ -611,8 +649,19 @@
         aktionsFehler = null;
     }
 
-    function menuSchliessen() {
-        if (menuUngespeichert && !confirm('Ungespeicherte Änderungen verwerfen?'))
+    async function menuSchliessen() {
+        if (
+            menuUngespeichert &&
+            !(await dialog.frage({
+                titel: 'Änderungen verwerfen?',
+                vor: 'Deine Änderungen am Menü in ',
+                objekt: menu ? `#${menu.channel_name ?? menu.channel_id}` : '',
+                nach: ' sind noch nicht gespeichert.',
+                folge: 'Verwirfst du sie, bleibt das Menü, wie es war.',
+                aktion: 'Änderungen verwerfen',
+                gefahr: true,
+            }))
+        )
             return;
         menuId = null;
         menuText = null;
@@ -647,12 +696,17 @@
 
     async function menuKanalAendern() {
         if (!menu || !menuKanalNeu || menuKanalNeu === menu.channel_id) return;
+        const neuName = (daten?.kanaele ?? []).find((k) => k.id === menuKanalNeu)?.name ?? menuKanalNeu;
         if (
             menu.posted &&
-            !confirm(
-                `Die bisherige Nachricht in #${menu.channel_name ?? menu.channel_id} wird gelöscht. ` +
-                    'Im neuen Kanal erscheint das Menü erst nach erneutem Posten. Fortfahren?',
-            )
+            !(await dialog.frage({
+                titel: 'Menü umziehen?',
+                vor: 'Die bisherige Nachricht in ',
+                objekt: `#${menu.channel_name ?? menu.channel_id}`,
+                nach: ' wird gelöscht.',
+                folge: `In #${neuName} erscheint das Menü erst, wenn du es dort postest.`,
+                aktion: `Nach #${neuName} umziehen`,
+            }))
         )
             return;
         await ausfuehren('menu/kanal', { menu: menu.id, kanal: menuKanalNeu });
@@ -679,7 +733,11 @@
     }
 
     async function eintragHinzufuegen() {
-        if (!menu || !neuerEintragPanel) return;
+        if (!menu) return;
+        if (!neuerEintragPanel) {
+            lokalerFehler('Bitte zuerst ein Panel wählen, das ins Menü soll.');
+            return;
+        }
         const pid = Number(neuerEintragPanel);
         const p = daten?.panels.find((x) => x.id === pid);
         const id = menu.id;
@@ -717,20 +775,36 @@
 
     async function menuPosten(m: VwMenu) {
         const kanal = `#${m.channel_name ?? m.channel_id}`;
-        const frage = m.posted
-            ? `Das Menü wird in ${kanal} aktualisiert. Das ist auf dem Server sofort sichtbar.`
-            : `Das Menü wird in ${kanal} gepostet. Das ist auf dem Server sofort sichtbar.`;
-        if (!confirm(frage)) return;
+        if (
+            !(await dialog.frage({
+                titel: m.posted ? 'Menü aktualisieren?' : 'Menü posten?',
+                vor: m.posted ? 'Die Nachricht in ' : 'Das Menü erscheint in ',
+                objekt: kanal,
+                nach: m.posted ? ' bekommt den gespeicherten Stand.' : '.',
+                folge: 'Das ist auf dem Server sofort für alle sichtbar, die den Kanal sehen.',
+                aktion: m.posted ? 'Menü aktualisieren' : 'Menü posten',
+            }))
+        )
+            return;
         if (await ausfuehren('menu/posten', { menu: m.id })) {
             ungeglichenSetzen(ungeglichen.filter((x) => x !== m.id));
         }
     }
 
     async function menuLoeschen(m: VwMenu) {
-        const frage = m.posted
-            ? `Menü und Nachricht in #${m.channel_name ?? m.channel_id} löschen?`
-            : 'Menü löschen? Es ist noch nicht gepostet.';
-        if (!confirm(frage)) return;
+        const kanal = `#${m.channel_name ?? m.channel_id}`;
+        if (
+            !(await dialog.frage({
+                titel: 'Menü löschen?',
+                vor: m.posted ? 'Löscht das Menü und seine Nachricht in ' : 'Löscht das noch nicht gepostete Menü für ',
+                objekt: kanal,
+                nach: '.',
+                folge: 'Lässt sich nicht rückgängig machen. Die Panels selbst und ihre Tickets bleiben.',
+                aktion: 'Menü löschen',
+                gefahr: true,
+            }))
+        )
+            return;
         if (await ausfuehren('menu/loeschen', { menu: m.id })) {
             menuId = null;
             menuText = null;
@@ -740,9 +814,14 @@
 
     async function alleAbgleichen() {
         if (
-            !confirm(
-                'Alle geposteten Menüs werden in Discord mit der Konfiguration abgeglichen. Das ist auf dem Server sofort sichtbar.',
-            )
+            !(await dialog.frage({
+                titel: 'Alle Menüs abgleichen?',
+                vor: 'Bringt ',
+                objekt: gepostete === 1 ? '1 gepostetes Menü' : `${gepostete} gepostete Menüs`,
+                nach: ' in Discord auf den gespeicherten Stand.',
+                folge: 'Das ist auf dem Server sofort sichtbar.',
+                aktion: gepostete === 1 ? 'Menü abgleichen' : `${gepostete} Menüs abgleichen`,
+            }))
         )
             return;
         if (await ausfuehren('menus/abgleichen', {})) ungeglichenSetzen([]);
@@ -919,8 +998,9 @@
 </script>
 
 <div class="verwaltung" data-theme={theme}>
+    <Bestaetigung bind:this={dialog} />
     {#if laedt}
-        <div class="mitte"><div class="spinner" aria-label="Lädt"></div></div>
+        <Skelett anzahl={5} rund={false} titel="Verwaltung wird geladen" />
     {:else if ladeFehler}
         <div class="fehler" role="alert">
             {ladeFehler}
@@ -1028,6 +1108,7 @@
                                 disabled={!geaendert.allgemein}
                                 on:click={() => abschnittSpeichern('allgemein')}>Speichern</button
                             >
+                            {#if !geaendert.allgemein}<span class="grund">Noch nichts geändert</span>{/if}
                         </div>
                     </section>
 
@@ -1085,6 +1166,7 @@
                                 disabled={!geaendert.kanaele}
                                 on:click={() => abschnittSpeichern('kanaele')}>Speichern</button
                             >
+                            {#if !geaendert.kanaele}<span class="grund">Noch nichts geändert</span>{/if}
                         </div>
                     </section>
 
@@ -1195,6 +1277,7 @@
                                 disabled={!geaendert.begruessung}
                                 on:click={() => abschnittSpeichern('begruessung')}>Speichern</button
                             >
+                            {#if !geaendert.begruessung}<span class="grund">Noch nichts geändert</span>{/if}
                         </div>
                     </section>
 
@@ -1254,6 +1337,7 @@
                                 disabled={!fragenGeaendert}
                                 on:click={fragenSpeichern}>Formular speichern</button
                             >
+                            {#if !fragenGeaendert}<span class="grund">Noch nichts geändert</span>{/if}
                         </div>
                     </section>
 
@@ -1284,6 +1368,7 @@
                                 disabled={!geaendert.verhalten}
                                 on:click={() => abschnittSpeichern('verhalten')}>Speichern</button
                             >
+                            {#if !geaendert.verhalten}<span class="grund">Noch nichts geändert</span>{/if}
                         </div>
                     </section>
                 {:else}
@@ -1297,7 +1382,7 @@
                                 <span class="etikett">Name des Panels</span>
                                 <input type="text" maxlength="80" bind:value={neuesPanelName} />
                             </label>
-                            <button class="knopf" type="submit" disabled={!neuesPanelName.trim()}>Anlegen</button>
+                            <button class="knopf" type="submit">Panel anlegen</button>
                             <button class="textlink" type="button" on:click={() => (neuesPanelOffen = false)}>Abbrechen</button>
                         </form>
                     {/if}
@@ -1412,6 +1497,7 @@
                                         disabled={!menuTextGeaendert}
                                         on:click={menuTextSpeichern}>Text speichern</button
                                     >
+                                    {#if !menuTextGeaendert}<span class="grund">Noch nichts geändert</span>{/if}
                                 </div>
                             </section>
 
@@ -1480,7 +1566,7 @@
                                                 <option value={String(p.id)}>{p.name}{p.active ? '' : ' (inaktiv)'}</option>
                                             {/each}
                                         </select>
-                                        <button class="knopf zweit" disabled={!neuerEintragPanel} on:click={eintragHinzufuegen}>Hinzufügen</button>
+                                        <button class="knopf zweit" on:click={eintragHinzufuegen}>Hinzufügen</button>
                                     </div>
                                 {/if}
                             </section>
@@ -1584,7 +1670,7 @@
                                     <option value="dropdown">Dropdown</option>
                                 </select>
                             </label>
-                            <button class="knopf" type="submit" disabled={!neuesMenuKanal}>Anlegen</button>
+                            <button class="knopf" type="submit">Menü anlegen</button>
                             <button class="textlink" type="button" on:click={() => (neuesMenuOffen = false)}>Abbrechen</button>
                         </form>
                         <p class="hilfe">Ein neues Menü wird nur angelegt, nicht gepostet.</p>
@@ -1637,6 +1723,7 @@
                             type="submit"
                             disabled={limitEntwurf === daten.config.limit}>Speichern</button
                         >
+                        {#if limitEntwurf === daten.config.limit}<span class="grund">Noch nichts geändert</span>{/if}
                     </form>
                     <p class="hilfe">0 = unbegrenzt, höchstens 100.</p>
                 </section>
@@ -1691,7 +1778,7 @@
                             <span class="etikett">Grund</span>
                             <input type="text" bind:value={sperreGrund} />
                         </label>
-                        <button class="knopf zweit" type="submit" disabled={!sperreWer.trim()}>Sperren</button>
+                        <button class="knopf zweit" type="submit">Sperren</button>
                     </form>
                 </section>
             {/if}
@@ -1713,32 +1800,34 @@
         min-width: 0;
     }
 
-    .mitte {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        min-height: 200px;
-    }
-    .spinner {
-        width: 32px;
-        height: 32px;
-        border: 3px solid var(--linie);
-        border-top-color: var(--akzent);
-        border-radius: 50%;
-        animation: dreh 1s linear infinite;
-    }
-    @keyframes dreh {
-        to {
-            transform: rotate(360deg);
-        }
-    }
-
     /* --- Meldungen --------------------------------------------------- */
+    /* Rückmeldungen unten als Hinweis, damit sie auch weit unten im Formular zu sehen sind
+       (vorher oben über der Verwaltung, nach dem Speichern eines unteren Abschnitts außer Sicht). */
     .meldungen {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        z-index: 1500;
+        width: min(560px, calc(100vw - 32px));
+        transform: translateX(-50%);
         display: flex;
         flex-direction: column;
         gap: 8px;
-        margin-bottom: 16px;
+    }
+    .meldungen > :global(*) {
+        padding: 12px 16px;
+        border-radius: var(--radius);
+        background: var(--fl);
+        box-shadow:
+            0 0 0 1px var(--linie),
+            0 12px 32px rgba(0, 0, 0, 0.45);
+        animation: hinweis-rein 200ms var(--ease);
+    }
+    @keyframes hinweis-rein {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
     }
     .meldungen:empty {
         display: none;
@@ -1750,11 +1839,45 @@
         gap: 12px;
     }
     .bestaetigung {
-        padding: 12px 16px;
-        border-radius: var(--radius);
-        box-shadow: inset 0 0 0 1px var(--eis);
+        box-shadow:
+            inset 0 0 0 1px var(--eis),
+            0 12px 32px rgba(0, 0, 0, 0.45) !important;
         color: var(--eis);
         font-size: 0.9375rem;
+    }
+    .meldungen .fehler {
+        box-shadow:
+            inset 0 0 0 1px var(--gefahr),
+            0 12px 32px rgba(0, 0, 0, 0.45) !important;
+    }
+
+    /* Knopf arbeitet (Klasse kommt aus ausfuehren): voll sichtbar trotz gesperrtem fieldset */
+    .huelle :global(.knopf.arbeitet:disabled),
+    .huelle :global(.textlink.arbeitet:disabled) {
+        opacity: 1;
+    }
+    /* Gesperrt wird sofort (kein Doppelklick), sichtbar ausgegraut erst nach 300 ms –
+       schnelle Aktionen lassen die Seite nicht flackern. Beim Entsperren ohne Verzug. */
+    .huelle .knopf,
+    .huelle .textlink {
+        transition:
+            opacity var(--t-fast) var(--ease),
+            background var(--t-fast) var(--ease),
+            transform var(--t-fast) var(--ease),
+            box-shadow var(--t-fast) var(--ease);
+    }
+    .huelle:disabled .knopf,
+    .huelle:disabled .textlink {
+        transition-delay: 300ms;
+    }
+    /* Puls zum Bestätigen nach erfolgreicher Aktion (einmal, ~400 ms) */
+    .huelle :global(.puls) {
+        animation: puls 400ms var(--ease);
+    }
+    @keyframes puls {
+        40% {
+            transform: scale(1.04);
+        }
     }
     .hinweis-band {
         display: flex;
@@ -1870,6 +1993,12 @@
     }
 
     /* --- Knöpfe ------------------------------------------------------ */
+    /* Grund neben einem gesperrten Knopf (nie ein stummer grauer Knopf) */
+    .grund {
+        align-self: center;
+        color: var(--leise);
+        font-size: var(--t-s);
+    }
     .knopf:disabled {
         opacity: 0.45;
         cursor: default;
@@ -2260,8 +2389,5 @@
         }
     }
     @media (prefers-reduced-motion: reduce) {
-        .spinner {
-            animation-duration: 3s;
-        }
     }
 </style>

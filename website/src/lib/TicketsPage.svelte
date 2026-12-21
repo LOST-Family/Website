@@ -2,6 +2,8 @@
     import { onMount, tick } from 'svelte';
     import { user, loading as authLoading, login } from './auth';
     import TicketVerwaltung from './TicketVerwaltung.svelte';
+    import Skelett from './Skelett.svelte';
+    import { discordIdAus } from './suche';
     import { formatiere } from './formatierung';
     import {
         ticketGuilds,
@@ -58,6 +60,13 @@
     let detail: TicketDetail | null = null;
     $: namen = namenAusTicket(detail);
     let detailLaedt = false;
+    // Zeile, auf die geklickt wurde: Ihr Kopf steht sofort da, der Verlauf kommt nach
+    // (vorher erschien ein Kreisel ganz unten unter der Liste, oft außer Sicht).
+    let detailVorschau: TicketRow | null = null;
+    // Wo die Liste stand, bevor ein Ticket geöffnet wurde – „Alle Tickets“ springt dorthin zurück.
+    let listenScroll = 0;
+    // Liste lädt neu (Reiter, Suche, Blättern): alte Zeilen bleiben gedimmt stehen statt zu verschwinden.
+    let listeLaedt = false;
 
     let laedt = true;
     let fehler: string | null = null;
@@ -157,6 +166,7 @@
     async function liste() {
         if (!guild) return;
         const nr = ++listeNr;
+        listeLaedt = true;
         try {
             const res = await ladeTickets(apiBaseUrl, guild.id, {
                 status,
@@ -169,12 +179,15 @@
             gesamt = res.total;
         } catch (e) {
             if (nr === listeNr) fehler = e instanceof Error ? e.message : 'Unbekannter Fehler';
+        } finally {
+            if (nr === listeNr) listeLaedt = false;
         }
     }
 
     async function listeAltdaten() {
         if (!guild) return;
         const nr = ++altdatenNr;
+        listeLaedt = true;
         try {
             const res = await ladeLegacy(
                 apiBaseUrl,
@@ -187,6 +200,8 @@
             altdatenGesamt = res.total;
         } catch (e) {
             if (nr === altdatenNr) fehler = e instanceof Error ? e.message : 'Unbekannter Fehler';
+        } finally {
+            if (nr === altdatenNr) listeLaedt = false;
         }
     }
 
@@ -206,9 +221,17 @@
     }
 
     async function suchen() {
-        suche = sucheEntwurf.trim();
+        // Kopierte Erwähnung <@…> oder ID mit Leerzeichen gilt als ID
+        suche = /^<@!?\d+>$|^[\d\s]{17,}$/.test(sucheEntwurf.trim())
+            ? discordIdAus(sucheEntwurf)
+            : sucheEntwurf.trim();
         seite = 0;
         await liste();
+    }
+
+    async function sucheLeeren() {
+        sucheEntwurf = '';
+        await suchen();
     }
 
     async function blaettern(richtung: number) {
@@ -223,19 +246,31 @@
 
     /** Schließt die Detailansicht; eine noch laufende Abfrage öffnet sie nicht wieder. */
     function detailSchliessen() {
+        const warOffen = !!(detail || detailVorschau);
         detailNr++;
         detail = null;
+        detailVorschau = null;
         detailLaedt = false;
+        // zurück an die Stelle der Liste, an der man war
+        if (warOffen) tick().then(() => window.scrollTo({ top: listenScroll, behavior: 'instant' }));
     }
 
-    async function oeffnen(id: number) {
+    async function oeffnen(z: TicketRow) {
+        const id = z.id;
         const nr = ++detailNr;
+        if (!detail && !detailVorschau) listenScroll = window.scrollY;
+        detailVorschau = z;
         detailLaedt = true;
+        await tick();
+        window.scrollTo({ top: 0, behavior: 'instant' });
         try {
             const d = await ladeDetail(apiBaseUrl, id);
             if (nr === detailNr) detail = d;
         } catch (e) {
-            if (nr === detailNr) fehler = e instanceof Error ? e.message : 'Unbekannter Fehler';
+            if (nr === detailNr) {
+                fehler = e instanceof Error ? e.message : 'Unbekannter Fehler';
+                detailVorschau = null;
+            }
         } finally {
             if (nr === detailNr) detailLaedt = false;
         }
@@ -336,7 +371,11 @@
 
 <div class="tickets-page">
     {#if $authLoading}
-        <div class="mitte"><div class="spinner" aria-label="Lädt"></div></div>
+        <section class="seitenkopf">
+            <h1 class="d">Tickets</h1>
+            <p class="neben">Was du hier siehst, entspricht deinen Rollen auf Discord.</p>
+        </section>
+        <div class="bereich"><Skelett anzahl={6} rund={false} titel="Tickets werden geladen" /></div>
     {:else if !$user}
         <section class="seitenkopf">
             <h1 class="d">Tickets</h1>
@@ -357,14 +396,14 @@
             </p>
         </section>
     {:else}
-        {#if !detail}
+        {#if !detail && !detailVorschau}
             <section class="seitenkopf">
                 <h1 class="d">Tickets</h1>
                 <p class="neben">Was du hier siehst, entspricht deinen Rollen auf Discord.</p>
             </section>
         {/if}
 
-        {#if serverListe.length > 1 && !detail}
+        {#if serverListe.length > 1 && !detail && !detailVorschau}
             <div class="server-wahl bereich" role="group" aria-label="Server">
                 {#each serverListe as g (g.id)}
                     <button
@@ -390,7 +429,33 @@
         {/if}
 
         {#if laedt}
-            <div class="mitte"><div class="spinner" aria-label="Lädt"></div></div>
+            <!-- Platzhalter in der Form der Übersicht: Kennzahlen, Reiter, Zeilen -->
+            <div class="bereich kennzahlen sk-kennzahlen skelett" aria-hidden="true">
+                {#each Array(4) as _}
+                    <div class="zahl"><span class="sk sk-wert"></span><span class="sk sk-name"></span></div>
+                {/each}
+            </div>
+            <div class="bereich"><Skelett anzahl={6} rund={false} titel="Tickets werden geladen" /></div>
+        {:else if detailVorschau && !detail}
+            <!-- Ticket angeklickt, Verlauf kommt noch: Kopf aus der Zeile, Nachrichten als Platzhalter -->
+            <div class="verlauf">
+                <div class="verlauf-kopf bereich">
+                    <button class="textlink zurueck" on:click={detailSchliessen}>
+                        <span aria-hidden="true">←</span> Alle Tickets
+                    </button>
+                    <h2>{detailVorschau.channel_name}</h2>
+                    <dl>
+                        <div><dt>Bereich</dt><dd>{detailVorschau.panel ?? '—'}</dd></div>
+                        <div><dt>Eröffner</dt><dd>{detailVorschau.owner_name ?? detailVorschau.owner_id}</dd></div>
+                        <div>
+                            <dt>Status</dt>
+                            <dd class:eis={detailVorschau.status === 'open'}>{statusText(detailVorschau.status)}</dd>
+                        </div>
+                        <div><dt>Geöffnet</dt><dd class="mono">{zeit(detailVorschau.opened_at)}</dd></div>
+                    </dl>
+                </div>
+                <div class="bereich"><Skelett anzahl={5} titel="Verlauf wird geladen" /></div>
+            </div>
         {:else if detail}
             <!-- Verlauf eines einzelnen Tickets: eigene Ansicht -->
             <div class="verlauf">
@@ -571,7 +636,7 @@
                         direkt zur Nachricht in Discord.
                     </p>
                     {#if altdaten.length > 0}
-                        <ul class="liste">
+                        <ul class="liste" class:wird-neu={listeLaedt} aria-busy={listeLaedt}>
                             {#each altdaten as z (z.log_message_id)}
                                 <li class="tz alt">
                                     <a class="tz-haupt" href={altdatenLink(z)} target="_blank" rel="noreferrer">
@@ -584,8 +649,10 @@
                                 </li>
                             {/each}
                         </ul>
+                    {:else if listeLaedt}
+                        <Skelett anzahl={5} rund={false} titel="Transcripts werden geladen" />
                     {:else}
-                        <p class="hinweis">Nichts gefunden.</p>
+                        <p class="hinweis">Für diesen Server liegen keine Transcripts aus Ticket Tool vor.</p>
                     {/if}
                 {:else}
                     <form class="suche" on:submit|preventDefault={suchen}>
@@ -593,14 +660,14 @@
                             <span class="etikett">Suche</span>
                             <input type="search" placeholder="Kanalname oder Discord-ID" bind:value={sucheEntwurf} />
                         </label>
-                        <button class="knopf zweit klein" type="submit">Suchen</button>
+                        <button class="knopf zweit klein" class:arbeitet={listeLaedt && !!sucheEntwurf.trim()} type="submit">Suchen</button>
                     </form>
 
                     {#if zeilen.length > 0}
-                        <ul class="liste">
+                        <ul class="liste" class:wird-neu={listeLaedt} aria-busy={listeLaedt}>
                             {#each zeilen as z (z.id)}
                                 <li class="tz">
-                                    <button class="tz-haupt" on:click={() => oeffnen(z.id)}>
+                                    <button class="tz-haupt" on:click={() => oeffnen(z)}>
                                         <span class="tz-titel">
                                             <b>{z.channel_name}</b>
                                             <span class="tz-sub">
@@ -629,10 +696,20 @@
                                 </li>
                             {/each}
                         </ul>
+                    {:else if listeLaedt}
+                        <Skelett anzahl={5} rund={false} titel="Tickets werden geladen" />
+                    {:else if suche}
+                        <div class="leer">
+                            <p class="hinweis">Kein Ticket passt zu „{suche}“. Gesucht wird im Kanalnamen (auch Teile, etwa die Nummer) und nach der Discord-ID des Eröffners.</p>
+                            <button class="knopf zweit klein" on:click={sucheLeeren}>Suche zurücksetzen</button>
+                        </div>
+                    {:else if reiter === 'offen'}
+                        <div class="leer">
+                            <p class="hinweis">Gerade ist kein Ticket offen. Geschlossene findest du unter „Alle“.</p>
+                            <button class="knopf zweit klein" on:click={() => reiterWechseln('alle')}>Alle Tickets zeigen</button>
+                        </div>
                     {:else}
-                        <p class="hinweis">
-                            {suche ? 'Nichts gefunden.' : reiter === 'offen' ? 'Gerade ist nichts offen.' : 'Noch keine Tickets.'}
-                        </p>
+                        <p class="hinweis">Hier wurde noch kein Ticket eröffnet. Sobald jemand auf Discord eins aufmacht, steht es hier.</p>
                     {/if}
                 {/if}
 
@@ -676,38 +753,42 @@
             {/if}
         {/if}
 
-        {#if detailLaedt}
-            <div class="mitte"><div class="spinner" aria-label="Lädt"></div></div>
-        {/if}
     {/if}
 </div>
 
 <style>
+    /* Liste wird neu geholt: alte Zeilen gedimmt stehen lassen (erst nach 150 ms, damit schnelle Antworten nicht flackern) */
+    .wird-neu {
+        opacity: 0.45;
+        transition: opacity var(--t-fast) var(--ease) 150ms;
+    }
+    .leer {
+        display: grid;
+        justify-items: start;
+        gap: 4px;
+        padding-bottom: 16px;
+    }
+    .leer .hinweis {
+        max-width: 60ch;
+        padding-bottom: 8px;
+    }
+    .sk-kennzahlen .zahl {
+        gap: 10px;
+    }
+    .sk-wert {
+        height: 34px;
+        width: 56px;
+    }
+    .sk-name {
+        height: 12px;
+        width: 88px;
+    }
     .tickets-page {
         min-height: 60vh;
         padding-bottom: 96px;
     }
     .bereich {
         padding: 24px var(--rand) 0;
-    }
-    .mitte {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        min-height: 240px;
-    }
-    .spinner {
-        width: 32px;
-        height: 32px;
-        border: 3px solid var(--linie);
-        border-top-color: var(--akzent);
-        border-radius: 50%;
-        animation: dreh 1s linear infinite;
-    }
-    @keyframes dreh {
-        to {
-            transform: rotate(360deg);
-        }
     }
     .fehlerzeile {
         display: flex;
@@ -1243,8 +1324,5 @@
         }
     }
     @media (prefers-reduced-motion: reduce) {
-        .spinner {
-            animation-duration: 3s;
-        }
     }
 </style>
