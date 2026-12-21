@@ -101,11 +101,14 @@ export interface Frage {
         padding: 0;
         border: 0;
         border-radius: var(--radius);
-        background: var(--fl);
+        /* Holzfläche wie die Tafeln: Goldhaarlinie innen, Schatten in Holzfarbe */
+        background: var(--holz-tafel, var(--fl));
         color: var(--text);
         box-shadow:
-            0 0 0 1px var(--linie),
-            0 24px 64px rgba(0, 0, 0, 0.5);
+            inset 0 0 0 1px var(--gold-linie, var(--linie)),
+            0 0 0 1px rgb(10 7 4 / 0.6),
+            0 2px 4px rgb(10 7 4 / 0.3),
+            0 24px 64px rgb(10 7 4 / 0.55);
         text-align: left;
     }
     .bestaetigung[open] {
@@ -116,29 +119,35 @@ export interface Frage {
     }
     /* Fokus inszenieren: Rest abdunkeln und leicht unscharf */
     .bestaetigung::backdrop {
-        background: rgba(7, 11, 20, 0.6);
+        background: rgb(14 10 7 / 0.66);
         backdrop-filter: blur(3px);
     }
     .innen {
         position: relative;
-        padding: 24px;
+        padding: 24px 24px 24px;
     }
     h2 {
-        font-size: var(--t-xl);
-        line-height: 1.15;
-        letter-spacing: -0.02em;
-        margin: 0 40px 12px 0;
+        font-size: var(--h-m, var(--t-xl));
+        font-weight: 700;
+        line-height: 1.2;
+        letter-spacing: -0.01em;
+        margin: 10px 48px 12px 0;
+        text-wrap: balance;
     }
     p {
         margin: 0 0 8px;
-        color: var(--text);
+        color: #e0d5c0;
+        font-size: var(--h-s, 1rem);
         line-height: 1.5;
         max-width: 60ch;
         overflow-wrap: anywhere;
     }
+    p b {
+        color: var(--text);
+        font-weight: 700;
+    }
     .folge {
         color: var(--leise);
-        font-size: var(--t-s);
     }
     .knoepfe {
         display: flex;
@@ -147,12 +156,13 @@ export interface Frage {
         gap: 12px;
         margin-top: 24px;
     }
+    /* Ziegelrot im Holzton statt Hellrot (Bedeutung bleibt, Ton passt zum Untergrund); dunkle Schrift 5,5:1 */
     .knopf.gefahr {
-        background: #ff8a7a;
+        background: #d9705a;
         color: var(--bg);
     }
     .knopf.gefahr:hover {
-        background: #ffa294;
+        background: #e3836e;
     }
     .x {
         position: absolute;
@@ -167,7 +177,7 @@ export interface Frage {
     }
     .x:hover {
         color: var(--text);
-        background: rgba(255, 255, 255, 0.06);
+        background: rgb(242 233 216 / 0.06);
     }
     .x svg {
         width: 16px;

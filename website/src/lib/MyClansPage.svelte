@@ -3,6 +3,8 @@
     import { user, loading as authLoading, login, type GameType } from './auth';
     import Skelett from './Skelett.svelte';
     import { getClanBadgeUrl } from './clanDisplay';
+    import Tuerschild from './heim/arbeit-tuerschild.svelte';
+    import './heim/arbeit.css';
 
     export let theme: 'dark' | 'light' = 'dark';
     export let apiBaseUrl: string;
@@ -182,96 +184,148 @@
     }
 </script>
 
-<div class="my-clans-page">
-    <section class="seitenkopf">
-        <h1 class="d">Deine <span class="eis">Clans</span></h1>
-        <p class="neben">Alle Clans der LOST Family, in denen du Mitglied bist.</p>
+<div class="hm-seite ar-flaeche meine">
+    <section class="hm-kopf ar-kopf">
+        <h1 class="hm-titel mittel">Deine Clans</h1>
+        <p class="hm-satz">Alle Clans der LOST Family, in denen deine verknüpften Accounts gerade spielen.</p>
     </section>
 
     {#if loading}
-        <div class="kasten"><Skelett anzahl={3} titel="Deine Clans werden geladen" /></div>
+        <div class="gruppen">
+            <section class="hm-brett"><div class="sk-titel skelett" aria-hidden="true"><span class="sk"></span></div><Skelett anzahl={3} titel="Deine Clans werden geladen" /></section>
+        </div>
     {:else if !$user}
-        <div class="kasten">
-            <p class="hinweis leer">Melde dich mit Discord an, dann stehen hier die Clans, in denen deine verknüpften Accounts sind.</p>
-            <button class="knopf" on:click={login}>Mit Discord anmelden</button>
+        <div class="ab">
+            <div>
+                <p class="hm-leer">Melde dich mit Discord an, dann stehen hier die Clans, in denen deine verknüpften Accounts sind.</p>
+                <button class="knopf" on:click={login}>Mit Discord anmelden</button>
+            </div>
+            <Tuerschild />
         </div>
     {:else if error}
-        <div class="kasten">
+        <div class="hm-brett">
             <p class="fehler">{error}</p>
             <button class="knopf zweit klein" on:click={loadMyClans}>Erneut versuchen</button>
         </div>
     {:else if gruppen.length === 0}
-        <div class="kasten">
-            <p class="hinweis leer">Keiner deiner verknüpften Accounts ist gerade in einem Clan der LOST Family. Such dir einen aus und schau dir den Kader an.</p>
+        <div class="hm-brett">
+            <p class="hm-leer">Keiner deiner verknüpften Accounts ist gerade in einem Clan der LOST Family. Such dir einen aus und schau dir den Kader an.</p>
             <button class="knopf" on:click={() => dispatch('navigate', 'coc/clans')}>Clans entdecken</button>
         </div>
     {:else}
-        {#each gruppen as g}
-            <section class="gruppe">
-                <h2 class="d">{g.name}</h2>
-                <div class="liste">
-                    {#each g.liste as clan}
-                        {@const badge = getClanBadgeUrl(clan)}
-                        <a
-                            class="zeile mein"
-                            href="/{clan.gameType || 'coc'}/clan/{clan.tag.replace('#', '')}"
-                            on:click={(e) => go(e, `${clan.gameType || 'coc'}/clan/${clan.tag.replace('#', '')}`)}
-                        >
-                            <span class="nr mono leise">{clan.index > 0 ? String(clan.index).padStart(2, '0') : ''}</span>
-                            {#if badge}
-                                <img src={badge} alt="" width="44" height="44" loading="lazy" />
-                            {:else}
-                                <span class="platzhalter">{(clan.nameDB || 'C').charAt(0)}</span>
-                            {/if}
-                            <span>
-                                <span class="name">{clan.nameDB || clan.tag}</span>
-                                <span class="tag mono leise">{clan.tag}</span>
-                            </span>
-                            <svg class="pf" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                        </a>
-                    {/each}
-                </div>
-            </section>
-        {/each}
+        <div class="gruppen">
+            {#each gruppen as g}
+                <section class="hm-brett">
+                    <div class="ar-brett-kopf">
+                        <h2 class="hm-zwischen">{g.name}</h2>
+                        <span>{g.liste.length} {g.liste.length === 1 ? (g.name === 'Brawl Stars' ? 'Club' : 'Clan') : (g.name === 'Brawl Stars' ? 'Clubs' : 'Clans')}</span>
+                    </div>
+                    <ul class="hm-liste">
+                        {#each g.liste as clan}
+                            {@const badge = getClanBadgeUrl(clan)}
+                            <li>
+                                <a
+                                    class="mein"
+                                    href="/{clan.gameType || 'coc'}/clan/{clan.tag.replace('#', '')}"
+                                    on:click={(e) => go(e, `${clan.gameType || 'coc'}/clan/${clan.tag.replace('#', '')}`)}
+                                >
+                                    {#if badge}
+                                        <img src={badge} alt="" width="40" height="40" loading="lazy" />
+                                    {:else}
+                                        <span class="platzhalter">{(clan.nameDB || 'C').charAt(0)}</span>
+                                    {/if}
+                                    <span class="wer">
+                                        <span class="name">{clan.nameDB || clan.tag}</span>
+                                        <span class="mono">{clan.tag}</span>
+                                    </span>
+                                    <svg class="pf" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                </a>
+                            </li>
+                        {/each}
+                    </ul>
+                </section>
+            {/each}
+        </div>
     {/if}
 </div>
 
 <style>
-    .my-clans-page {
-        padding-bottom: 96px;
+    .gruppen {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+        gap: 24px;
+        align-items: start;
     }
-    .kasten {
-        padding: 48px var(--rand);
+    .sk-titel .sk {
+        height: 22px;
+        width: 160px;
+        margin: 4px 0 18px;
     }
-    .leer {
-        padding-top: 0;
+    .ab {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 40px 64px;
+        padding-top: 8px;
     }
-    .gruppe {
-        padding: 48px var(--rand) 0;
-    }
-    .gruppe h2 {
-        font-size: var(--t-xl);
+    .ab .hm-leer {
+        color: #e0d5c0;
         margin-bottom: 24px;
     }
-    .zeile.mein {
-        grid-template-columns: 32px 44px minmax(0, 1fr) 20px;
+    .mein {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr) 16px;
+        gap: 16px;
+        align-items: center;
+        min-height: 64px;
+        padding: 10px 8px;
+        margin: 0 -8px;
+        border-radius: var(--radius);
+    }
+    .mein:hover {
+        background: rgb(242 233 216 / 0.04);
+    }
+    .mein:hover .pf {
+        color: var(--akzent);
+    }
+    .mein img {
+        width: 40px;
+        height: 40px;
+        object-fit: contain;
+    }
+    .wer {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+    .name {
+        font-size: var(--h-m);
+        font-weight: 700;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+    }
+    .pf {
+        width: 16px;
+        height: 16px;
+        color: var(--leise);
     }
     .platzhalter {
-        width: 44px;
-        height: 44px;
+        width: 40px;
+        height: 40px;
         display: grid;
         place-items: center;
         border-radius: 50%;
         box-shadow: inset 0 0 0 1px var(--rahmen);
         color: var(--leise);
     }
-    @media (max-width: 720px) {
-        .zeile.mein {
-            grid-template-columns: 36px minmax(0, 1fr) 16px;
+    @media (max-width: 860px) {
+        .ab {
+            grid-template-columns: minmax(0, 1fr);
         }
-        .platzhalter {
-            width: 36px;
-            height: 36px;
+        .ab > :global(:last-child) {
+            justify-self: center;
         }
     }
+    /* letzte Zeile auf dem Brett ohne Haarlinie (die Brettkante schließt ab) */
+    .hm-liste > li:last-child { border-bottom: 0; }
 </style>

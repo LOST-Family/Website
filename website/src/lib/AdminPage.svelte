@@ -2,6 +2,7 @@
     import Skelett from './Skelett.svelte';
     import { onMount } from 'svelte';
     import { user, loading as authLoading } from './auth';
+    import './heim/arbeit.css';
 
     export let theme: 'dark' | 'light' = 'dark';
     export let apiBaseUrl: string = '';
@@ -148,11 +149,11 @@
     }
 
     function formatDuration(minutes: number) {
-        if (minutes < 60) return `${minutes}m`;
+        if (minutes < 60) return `${minutes} min`;
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;
-        if (m === 0) return `${h}h`;
-        return `${h}h ${m}m`;
+        if (m === 0) return `${h} h`;
+        return `${h} h ${m} min`;
     }
 
     function generatePath(
@@ -208,6 +209,8 @@
         },
     ];
 
+    $: online = dienste.filter((d) => d.s.status === 'ONLINE').length;
+
     function mittel(d: { latency: number }[]) {
         return d.length > 0
             ? Math.round(d.reduce((a, b) => a + b.latency, 0) / d.length)
@@ -215,16 +218,26 @@
     }
 </script>
 
-<section class="seitenkopf">
-    <h1 class="d">Admin <span class="eis">Status</span></h1>
-    <p class="neben">Erreichbarkeit und Antwortzeiten der Schnittstellen.</p>
+<div class="hm-seite ar-flaeche">
+<section class="hm-kopf ar-kopf">
+    <h1 class="hm-titel mittel">Admin</h1>
+    <p class="hm-satz">
+        {#if statusData}
+            {#if online === dienste.length}Alle <b>{dienste.length}</b> Schnittstellen sind erreichbar.{:else}<b>{dienste.length - online}</b> von <b>{dienste.length}</b> Schnittstellen antworten nicht.{/if}
+            Die Website antwortet in <b>{statusData.website.latency} ms</b>.
+        {:else if !error}
+            <span class="ar-platz"></span> Schnittstellen werden geprüft. Die Website antwortet in <span class="ar-platz"></span> ms.
+        {:else}
+            Erreichbarkeit und Antwortzeiten der Schnittstellen.
+        {/if}
+    </p>
 </section>
 
 {#if error}
-    <section class="abschnitt">
+    <section class="hm-brett">
         {#if error.includes('Zutritt verweigert')}
-            <h2 class="d">Zutritt verweigert</h2>
-            <p class="leise sperr-text">
+            <h2 class="hm-zwischen">Zutritt verweigert</h2>
+            <p class="hm-leer sperr-text">
                 Du benötigst Administrator-Rechte, um auf diese Seite zuzugreifen.
             </p>
             <div class="aktionen">
@@ -243,43 +256,46 @@
         {/if}
     </section>
 {:else if (loading && !statusData) || $authLoading}
-    <section class="abschnitt">
-        <Skelett anzahl={6} rund={false} titel="Status wird geladen" />
+    <section class="hm-brett">
+        <div class="ar-brett-kopf"><h2 class="hm-zwischen">Dienste</h2></div>
+        <Skelett anzahl={5} rund={false} titel="Status wird geladen" />
     </section>
 {:else if statusData}
-    <section class="abschnitt">
-        <div class="abschnitt-kopf">
-            <h2 class="d">Dienste</h2>
+    <section class="hm-brett">
+        <div class="ar-brett-kopf">
+            <h2 class="hm-zwischen">Dienste</h2>
             <!-- Aktualisieren lässt die Tabelle stehen und zeigt die Arbeit am Knopf (vorher wich alles dem Ladetext) -->
             <button class="knopf zweit klein" class:arbeitet={loading} aria-busy={loading} on:click={fetchData}>Aktualisieren</button>
         </div>
-        <table class="tabelle">
+        <table class="dienste">
             <thead>
                 <tr>
                     <th>Dienst</th>
                     <th>Status</th>
-                    <th class="zahl">Uptime</th>
-                    <th class="zahl">Latenz</th>
+                    <th class="zahl">Läuft seit</th>
+                    <th class="zahl">Antwort</th>
                 </tr>
             </thead>
             <tbody>
                 {#each dienste as d}
                     <tr>
                         <td class="dname">{d.name}</td>
-                        <td class:aus={d.s.status !== 'ONLINE'}>
-                            {d.s.status === 'ONLINE' ? 'Online' : d.s.status === 'OFFLINE' ? 'Offline' : d.s.status}
+                        <td>
+                            <span class="ar-gravur" class:warn={d.s.status !== 'ONLINE'}>
+                                {d.s.status === 'ONLINE' ? 'online' : d.s.status === 'OFFLINE' ? 'offline' : d.s.status}
+                            </span>
                         </td>
-                        <td class="zahl mono">{formatDuration(d.s.uptime_minutes)}</td>
-                        <td class="zahl mono">{d.s.latency} ms</td>
+                        <td class="zahl ar-zahl">{formatDuration(d.s.uptime_minutes)}</td>
+                        <td class="zahl ar-zahl">{d.s.latency} ms</td>
                     </tr>
                 {/each}
             </tbody>
         </table>
     </section>
 
-    <section class="abschnitt">
-        <div class="abschnitt-kopf">
-            <h2 class="d">Latenz <span class="eis">24 h</span></h2>
+    <section class="hm-brett">
+        <div class="ar-brett-kopf">
+            <h2 class="hm-zwischen">Antwortzeiten der letzten 24 Stunden</h2>
         </div>
 
         {#each diagramme as g}
@@ -289,7 +305,7 @@
                     <div class="diagramm">
                         <div class="dk">
                             <span class="dtitel">{c.name}</span>
-                            <span class="mono leise">Ø {mittel(c.daten)} ms</span>
+                            <span class="ar-zahl leise">im Mittel {mittel(c.daten)} ms</span>
                         </div>
                         <div
                             class="svg-container"
@@ -302,13 +318,13 @@
                                     preserveAspectRatio="none"
                                     on:mousemove={(e) => handleMouseMove(e, c.daten, c.api)}
                                     role="img"
-                                    aria-label="Latenzverlauf {c.name}"
+                                    aria-label="Antwortzeiten {c.name}, im Mittel {mittel(c.daten)} ms"
                                 >
                                     <path
                                         d={generatePath(c.daten, 400, 100)}
                                         fill="none"
-                                        stroke="#8be8ff"
-                                        stroke-width="2"
+                                        class="linie"
+                                        stroke-width="1.5"
                                         vector-effect="non-scaling-stroke"
                                     />
                                     {#if hoveredPoint && hoveredPoint.api === c.api}
@@ -317,7 +333,7 @@
                                             y1="0"
                                             x2={hoverX}
                                             y2="100"
-                                            stroke="rgba(255,255,255,0.2)"
+                                            class="lot"
                                             stroke-width="1"
                                             vector-effect="non-scaling-stroke"
                                         />
@@ -326,18 +342,20 @@
                                 {#if hoveredPoint && hoveredPoint.api === c.api}
                                     <div
                                         class="punkt"
-                                        style="left: {(hoverX / SVG_WIDTH) * 100}%; top: {hoverY}%"
+                                        style:left="{(hoverX / SVG_WIDTH) * 100}%"
+                                        style:top="{hoverY}%"
                                     ></div>
                                     <div
                                         class="tooltip"
-                                        style="left: {(hoverX / SVG_WIDTH) * 100}%; top: {hoverY}%"
+                                        style:left="{(hoverX / SVG_WIDTH) * 100}%"
+                                        style:top="{hoverY}%"
                                     >
-                                        <span class="mono leise">{formatTime(hoveredPoint.timestamp)}</span>
-                                        <span class="mono">{hoveredPoint.latency} ms</span>
+                                        <span class="ar-zahl leise">{formatTime(hoveredPoint.timestamp)}</span>
+                                        <span class="ar-zahl">{hoveredPoint.latency} ms</span>
                                     </div>
                                 {/if}
                             {:else}
-                                <p class="hinweis leer">Keine Daten verfügbar.</p>
+                                <p class="hm-leer leer">Noch keine Messwerte. Sie kommen alle paar Minuten dazu.</p>
                             {/if}
                         </div>
                     </div>
@@ -346,18 +364,23 @@
         {/each}
     </section>
 {/if}
+</div>
 
 <style>
-    .sperr-text { max-width: 48ch; margin: 16px 0 24px; }
+    .sperr-text { margin: 12px 0 24px; }
     .aktionen { display: flex; flex-wrap: wrap; gap: 12px; }
-    .tabelle .zahl { text-align: right; white-space: nowrap; }
-    .tabelle th.zahl { padding-right: 0; }
-    .tabelle td.zahl { padding-right: 0; }
-    .dname { font-weight: 600; }
-    .aus { color: #ffb4a8; }
+    .dienste { width: 100%; border-collapse: collapse; font-size: var(--h-s); }
+    .dienste th {
+        text-align: left; font-weight: 400; color: var(--leise);
+        padding: 8px 16px 8px 0; border-bottom: 1px solid var(--linie);
+    }
+    .dienste td { padding: 0 16px 0 0; height: 52px; border-bottom: 1px solid var(--linie); }
+    .dienste .zahl { text-align: right; white-space: nowrap; padding-right: 0; }
+    .dienste th.zahl { padding-left: 16px; }
+    .dname { font-weight: 700; }
     .gruppe {
-        font-size: var(--t-l);
-        font-weight: 600;
+        font-size: var(--h-s);
+        font-weight: 700;
         margin: 32px 0 12px;
     }
     .gruppe:first-of-type { margin-top: 0; }
@@ -374,22 +397,26 @@
         align-items: baseline;
         gap: 12px;
         margin-bottom: 8px;
+        font-size: var(--h-s);
     }
-    .dtitel { font-size: var(--t-s); color: var(--leise); }
+    .dtitel { color: #e0d5c0; }
     .svg-container {
         position: relative;
         height: 110px;
         border-bottom: 1px solid var(--linie);
     }
     .svg-container svg { width: 100%; height: 100%; display: block; touch-action: pan-y; }
-    .leer { padding: 0; display: flex; align-items: center; height: 100%; }
+    /* Messkurve in hellem Holz (Daten, nicht antippbar: kein Messing, kein Eisblau mehr) */
+    .linie { stroke: #cdbfa6; }
+    .lot { stroke: rgb(242 233 216 / 0.25); }
+    .leer { display: flex; align-items: center; height: 100%; font-size: var(--h-s); }
     .punkt {
         position: absolute;
         width: 8px;
         height: 8px;
         margin: -4px 0 0 -4px;
         border-radius: 50%;
-        background: var(--eis);
+        background: var(--text);
         pointer-events: none;
     }
     .tooltip {
@@ -398,15 +425,16 @@
         display: flex;
         gap: 8px;
         padding: 4px 10px;
-        background: var(--fl);
-        border-radius: 8px;
-        box-shadow: inset 0 0 0 1px var(--rahmen);
+        background: var(--messing-grund);
+        border-radius: 4px;
+        box-shadow: inset 0 0 0 1px var(--rahmen), 0 8px 16px rgb(10 7 4 / 0.4);
+        font-size: var(--h-s);
         pointer-events: none;
         white-space: nowrap;
         z-index: 2;
     }
     @media (max-width: 640px) {
-        .tabelle { font-size: var(--t-s); }
-        .tabelle th, .tabelle td { padding-right: 8px; }
+        .dienste th, .dienste td { padding-right: 8px; }
+        .dienste .ar-gravur { padding: 0 6px; }
     }
 </style>

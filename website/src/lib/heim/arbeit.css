@@ -1,0 +1,131 @@
+/* Arbeitsflächen im Vereinsheim (Lauf vereinsheim-rest, Teil „arbeit“, 21.12.2026): Konto, Deine Clans, Tickets,
+   Ticket-Verwaltung, Admin, Alle Clans. Dieselben Materialien wie die Startseite (bausteine.css), aber ruhig:
+   Holzflächen (.hm-brett) statt schwebender Karten, Messing nur auf Antippbarem, Gravur für Zustände, Reiter mit
+   Messing-Unterstrich, Beschriftung über dem Feld. Kaum Bewegung (häufig benutzt), dichte Listen bleiben dicht.
+   Alles hängt unter .ar-flaeche, damit nichts in fremde Seiten greift. Präfix ar-. */
+
+.ar-flaeche {
+  padding-bottom: 96px;
+}
+/* Seitenkopf der Arbeitsflächen: kleiner als auf der Startseite, ein Satz aus echten Zahlen rechts */
+.ar-flaeche .ar-kopf {
+  padding: 48px 0 32px;
+}
+.ar-flaeche .ar-kopf .hm-satz {
+  font-size: var(--h-m);
+}
+/* Platzhalter für Zahlen im Satz: gleiche Breite wie die echte Zahl (tabellarische Ziffern), kein Springen */
+.ar-flaeche .ar-platz {
+  display: inline-block;
+  min-width: 2ch;
+  height: 0.9em;
+  vertical-align: -0.05em;
+  border-radius: 3px;
+  background: rgb(242 233 216 / 0.08);
+}
+
+/* Holzfläche mit Kopf: Zwischentitel links, Zahl oder Aktion rechts */
+.ar-flaeche > .hm-brett + .hm-brett,
+.ar-flaeche .ar-brett + .ar-brett {
+  margin-top: 24px;
+}
+.ar-flaeche .ar-brett-kopf {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.ar-flaeche .ar-brett-kopf > .hm-leise,
+.ar-flaeche .ar-brett-kopf > span {
+  font-size: var(--h-s);
+  color: var(--leise);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Zahlen in Vollkorn mit gleich breiten Ziffern (Mono nur noch für Tags) */
+.ar-flaeche .ar-zahl {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Textlinks in Messing (antippbar) */
+.ar-flaeche .textlink {
+  color: var(--akzent);
+  font-size: var(--h-s);
+  font-weight: 700;
+}
+.ar-flaeche .textlink:hover {
+  color: var(--akzent-hell);
+}
+
+/* Zustand als Gravur (offen, online …): Wort, kein Farbpunkt */
+.ar-flaeche .ar-gravur {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 4px;
+  background: var(--messing-grund);
+  color: #d8ccb6;
+  font-size: var(--h-s);
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.14);
+}
+.ar-flaeche .ar-gravur.stark {
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.22);
+}
+.ar-flaeche .ar-gravur.warn {
+  color: #f0b3a3;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgb(217 112 90 / 0.6);
+}
+
+/* Fehler im Holzton */
+.ar-flaeche .fehler {
+  box-shadow: inset 0 0 0 1px #d9705a;
+  color: #f0b3a3;
+  font-size: var(--h-s);
+}
+
+/* Auswahl (Serverwahl, Umschalter): Messingrahmen + Haken, auch ohne Farbe erkennbar */
+.ar-flaeche .ar-wahl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--rahmen);
+  color: #d8ccb6;
+  font-size: var(--h-s);
+  white-space: nowrap;
+}
+.ar-flaeche .ar-wahl:hover {
+  color: var(--text);
+  background: rgb(242 233 216 / 0.05);
+}
+.ar-flaeche .ar-wahl[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 2px var(--akzent);
+  background: rgb(226 181 88 / 0.08);
+}
+.ar-flaeche .ar-wahl .haken {
+  width: 14px;
+  height: 14px;
+  color: var(--akzent);
+}
+
+@media (max-width: 700px) {
+  .ar-flaeche .ar-kopf {
+    padding: 32px 0 24px;
+  }
+  .ar-flaeche .hm-brett {
+    padding: 16px;
+    margin-inline: calc(var(--rand) * -0.5);
+  }
+}

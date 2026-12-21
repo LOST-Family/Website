@@ -5,6 +5,8 @@
     import Skelett from './Skelett.svelte';
     import { discordIdAus } from './suche';
     import { formatiere } from './formatierung';
+    import Tuerschild from './heim/arbeit-tuerschild.svelte';
+    import './heim/arbeit.css';
     import {
         ticketGuilds,
         ladeTicketGuilds,
@@ -369,46 +371,51 @@
     $: verlauf = baueVerlauf(detail?.messages ?? []);
 </script>
 
-<div class="tickets-page">
+<div class="hm-seite ar-flaeche tickets-page">
     {#if $authLoading}
-        <section class="seitenkopf">
-            <h1 class="d">Tickets</h1>
-            <p class="neben">Was du hier siehst, entspricht deinen Rollen auf Discord.</p>
+        <section class="hm-kopf ar-kopf">
+            <h1 class="hm-titel mittel">Tickets</h1>
+            <p class="hm-satz">Was du hier siehst, entspricht deinen Rollen auf Discord.</p>
         </section>
-        <div class="bereich"><Skelett anzahl={6} rund={false} titel="Tickets werden geladen" /></div>
+        <!-- Solange die Anmeldung geprüft wird, ist offen, wie viele Server darüber stehen (eine oder zwei Reihen):
+             ein Skelett hier würde danach nach unten rutschen. Darum nur der Kopf; das Skelett kommt mit der Serverwahl. -->
+        <span class="nur-vorleser" role="status">Tickets werden geladen …</span>
     {:else if !$user}
-        <section class="seitenkopf">
-            <h1 class="d">Tickets</h1>
-            <p class="neben">
-                Das Ticket-Dashboard zeigt dir genau die Bereiche, die du auch in Discord siehst.
-                Dafür musst du angemeldet sein.
-            </p>
+        <section class="hm-kopf ar-kopf">
+            <h1 class="hm-titel mittel">Tickets</h1>
+            <p class="hm-satz">Was du hier siehst, entspricht deinen Rollen auf Discord.</p>
         </section>
-        <div class="bereich">
-            <button class="knopf" on:click={login}>Mit Discord anmelden</button>
+        <div class="ab">
+            <div>
+                <p class="ab-text">
+                    Das Ticket-Dashboard zeigt dir genau die Bereiche, die du auch in Discord siehst.
+                    Dafür musst du angemeldet sein.
+                </p>
+                <button class="knopf" on:click={login}>Mit Discord anmelden</button>
+            </div>
+            <Tuerschild />
         </div>
     {:else if $ticketGuilds !== null && $ticketGuilds.length === 0 && verwaltungGeladen && verwaltungGuilds.length === 0}
-        <section class="seitenkopf">
-            <h1 class="d">Kein <span class="eis">Zugriff</span></h1>
-            <p class="neben">
+        <section class="hm-kopf ar-kopf">
+            <h1 class="hm-titel mittel">Kein Zugriff</h1>
+            <p class="hm-satz">
                 Tickets sieht nur, wer in Discord die entsprechende Team-Rolle trägt. Das Dashboard
                 fragt den Ticket-Bot, und der prüft deine echten Rollen.
             </p>
         </section>
     {:else}
         {#if !detail && !detailVorschau}
-            <section class="seitenkopf">
-                <h1 class="d">Tickets</h1>
-                <p class="neben">Was du hier siehst, entspricht deinen Rollen auf Discord.</p>
+            <section class="hm-kopf ar-kopf">
+                <h1 class="hm-titel mittel">Tickets</h1>
+                <p class="hm-satz">Was du hier siehst, entspricht deinen Rollen auf Discord.</p>
             </section>
         {/if}
 
         {#if serverListe.length > 1 && !detail && !detailVorschau}
-            <div class="server-wahl bereich" role="group" aria-label="Server">
+            <div class="server-wahl" role="group" aria-label="Server">
                 {#each serverListe as g (g.id)}
                     <button
-                        class="server"
-                        class:aktiv={guild?.id === g.id}
+                        class="ar-wahl server"
                         aria-pressed={guild?.id === g.id}
                         on:click={() => serverWechseln(g)}
                     >
@@ -429,42 +436,46 @@
             </div>
         {/if}
 
-        {#if laedt}
+        {#if laedt && !verwaltungGeladen}
+            <!-- Erst wenn feststeht, welche Server oben stehen (eine oder zwei Reihen), kommt das Skelett –
+                 sonst rutschte es nach unten, sobald die Serverwahl erscheint. -->
+            <span class="nur-vorleser" role="status">Tickets werden geladen …</span>
+        {:else if laedt}
             <!-- Platzhalter in der Form der Übersicht: Kennzahlen, Reiter, Zeilen -->
-            <div class="bereich kennzahlen sk-kennzahlen skelett" aria-hidden="true">
-                {#each Array(4) as _}
-                    <div class="zahl"><span class="sk sk-wert"></span><span class="sk sk-name"></span></div>
-                {/each}
-            </div>
-            <div class="bereich"><Skelett anzahl={6} rund={false} titel="Tickets werden geladen" /></div>
+            <p class="lage" aria-hidden="true">
+                Gerade <span class="ar-platz"></span> offen, <span class="ar-platz"></span> davon hat noch niemand übernommen.
+                Bisher <span class="ar-platz"></span> geschlossen, <span class="ar-platz"></span> aus Ticket Tool übernommen.
+            </p>
+            <div class="hm-reiter platzhalter-reiter" aria-hidden="true"><span></span></div>
+            <div class="hm-brett liste-brett"><div class="suche-platz"></div><Skelett anzahl={6} rund={false} titel="Tickets werden geladen" /></div>
         {:else if detailVorschau && !detail}
             <!-- Ticket angeklickt, Verlauf kommt noch: Kopf aus der Zeile, Nachrichten als Platzhalter -->
             <div class="verlauf">
-                <div class="verlauf-kopf bereich">
+                <div class="verlauf-kopf">
                     <button class="textlink zurueck" on:click={detailSchliessen}>
                         <span aria-hidden="true">←</span> Alle Tickets
                     </button>
-                    <h2>{detailVorschau.channel_name}</h2>
+                    <h2 class="hm-titel mittel">{detailVorschau.channel_name}</h2>
                     <dl>
                         <div><dt>Bereich</dt><dd>{detailVorschau.panel ?? '—'}</dd></div>
                         <div><dt>Eröffner</dt><dd>{detailVorschau.owner_name ?? detailVorschau.owner_id}</dd></div>
                         <div>
                             <dt>Status</dt>
-                            <dd class:eis={detailVorschau.status === 'open'}>{statusText(detailVorschau.status)}</dd>
+                            <dd><span class="ar-gravur" class:stark={detailVorschau.status === 'open'}>{statusText(detailVorschau.status)}</span></dd>
                         </div>
-                        <div><dt>Geöffnet</dt><dd class="mono">{zeit(detailVorschau.opened_at)}</dd></div>
+                        <div><dt>Geöffnet</dt><dd class="ar-zahl">{zeit(detailVorschau.opened_at)}</dd></div>
                     </dl>
                 </div>
-                <div class="bereich"><Skelett anzahl={5} titel="Verlauf wird geladen" /></div>
+                <div class="hm-brett"><Skelett anzahl={5} titel="Verlauf wird geladen" /></div>
             </div>
         {:else if detail}
             <!-- Verlauf eines einzelnen Tickets: eigene Ansicht -->
             <div class="verlauf">
-                <div class="verlauf-kopf bereich">
+                <div class="verlauf-kopf">
                     <button class="textlink zurueck" on:click={detailSchliessen}>
                         <span aria-hidden="true">←</span> Alle Tickets
                     </button>
-                    <h2>{detail.ticket.channel_name}</h2>
+                    <h2 class="hm-titel mittel">{detail.ticket.channel_name}</h2>
                     <dl>
                         <div>
                             <dt>Bereich</dt>
@@ -476,23 +487,23 @@
                         </div>
                         <div>
                             <dt>Status</dt>
-                            <dd class:eis={detail.ticket.status === 'open'}>
-                                {statusText(detail.ticket.status)}
+                            <dd>
+                                <span class="ar-gravur" class:stark={detail.ticket.status === 'open'}>{statusText(detail.ticket.status)}</span>
                             </dd>
                         </div>
                         <div>
                             <dt>Geöffnet</dt>
-                            <dd class="mono">{zeit(detail.ticket.opened_at)}</dd>
+                            <dd class="ar-zahl">{zeit(detail.ticket.opened_at)}</dd>
                         </div>
                         {#if detail.ticket.closed_at && detail.ticket.closed_at !== 'null'}
                             <div>
                                 <dt>Geschlossen</dt>
-                                <dd class="mono">{zeit(detail.ticket.closed_at)}</dd>
+                                <dd class="ar-zahl">{zeit(detail.ticket.closed_at)}</dd>
                             </div>
                         {/if}
                         <div>
                             <dt>Nachrichten</dt>
-                            <dd class="mono">{detail.messages.length}</dd>
+                            <dd class="ar-zahl">{detail.messages.length}</dd>
                         </div>
                     </dl>
                     <a
@@ -504,14 +515,14 @@
                 </div>
 
                 {#if detail.messages.length === 0}
-                    <p class="hinweis bereich">
+                    <p class="hm-leer">
                         Für dieses Ticket wurde kein Verlauf aufgezeichnet. Bei Tickets, die vor der
                         Umstellung geschlossen wurden, ist das normal — deren Verlauf liegt weiterhin
                         als Ticket-Tool-Transcript im Log-Kanal.
                     </p>
                 {/if}
 
-                <div class="nachrichten">
+                <div class="hm-brett nachrichten">
                     {#each verlauf as z, i (i)}
                         {@const m = z.m}
                         {#if z.tag}
@@ -522,11 +533,11 @@
                                 {#if z.kopf}
                                     <span
                                         class="avatar"
-                                        style="--h: {farbton(m.author_id, m.author_name)}"
+                                        style:--h={farbton(m.author_id, m.author_name)}
                                         aria-hidden="true">{initiale(m.author_name)}</span
                                     >
                                 {:else}
-                                    <time class="mono nebenzeit">{uhr(m.sent_at)}</time>
+                                    <time class="ar-zahl nebenzeit">{uhr(m.sent_at)}</time>
                                 {/if}
                             </div>
                             <div class="msg-inhalt">
@@ -534,7 +545,7 @@
                                     <div class="msg-kopf">
                                         <span class="autor">{m.author_name}</span>
                                         {#if m.bot}<span class="bot">Bot</span>{/if}
-                                        <time class="mono">{uhr(m.sent_at)}</time>
+                                        <time class="ar-zahl">{uhr(m.sent_at)}</time>
                                         {#if m.edited}<span class="marke">bearbeitet</span>{/if}
                                         {#if m.deleted}<span class="marke rot">später gelöscht</span>{/if}
                                     </div>
@@ -582,7 +593,7 @@
                                     {:else if a.url}
                                         <a class="anhang" href={a.url} target="_blank" rel="noreferrer">
                                             {a.filename}
-                                            <span class="mono">{groesse(a.size)}</span>
+                                            <span class="ar-zahl">{groesse(a.size)}</span>
                                         </a>
                                     {:else}
                                         <span class="anhang fehlt">{a.filename} — Link nicht abrufbar</span>
@@ -595,28 +606,15 @@
             </div>
         {:else}
             <!-- Übersicht -->
-            {#if reiter !== 'verwaltung' && stats?.visible}
-                <div class="bereich kennzahlen">
-                    <div class="zahl">
-                        <span class="wert mono">{stats.open}</span>
-                        <span class="name">offen</span>
-                    </div>
-                    <div class="zahl" class:wichtig={(stats.unclaimed ?? 0) > 0}>
-                        <span class="wert mono">{stats.unclaimed}</span>
-                        <span class="name">unbeansprucht</span>
-                    </div>
-                    <div class="zahl">
-                        <span class="wert mono">{stats.closed}</span>
-                        <span class="name">geschlossen</span>
-                    </div>
-                    <div class="zahl">
-                        <span class="wert mono">{stats.legacy}</span>
-                        <span class="name">aus Ticket Tool</span>
-                    </div>
-                </div>
+            {#if stats?.visible}
+                <!-- Kennzahlen als Satz wie auf der Startseite („16 Clans …“): Zahl fett, Wort daneben -->
+                <p class="lage">
+                    Gerade <b>{stats.open}</b> offen, <b>{stats.unclaimed}</b> davon hat noch niemand übernommen.
+                    Bisher <b>{stats.closed}</b> geschlossen, <b>{stats.legacy}</b> aus Ticket Tool übernommen.
+                </p>
             {/if}
 
-            <div class="reiter viele" role="tablist">
+            <div class="hm-reiter" role="tablist" aria-label="Ansicht">
                 {#if !nurVerwaltung}
                     <button role="tab" aria-selected={reiter === 'offen'} class:aktiv={reiter === 'offen'} on:click={() => reiterWechseln('offen')}>Offen</button>
                     <button role="tab" aria-selected={reiter === 'alle'} class:aktiv={reiter === 'alle'} on:click={() => reiterWechseln('alle')}>Alle</button>
@@ -627,11 +625,11 @@
                 {/if}
             </div>
 
-            <div class="bereich">
+            <div class="bereich" class:hm-brett={reiter !== 'verwaltung'} class:liste-brett={reiter !== 'verwaltung'}>
                 {#if reiter === 'verwaltung' && guild}
                     <TicketVerwaltung {apiBaseUrl} guildId={guild.id} {theme} />
                 {:else if reiter === 'altdaten'}
-                    <p class="hinweis kurz">
+                    <p class="hm-leer kurz">
                         Diese Transcripts stammen aus Ticket Tool und liegen weiterhin als Datei im
                         jeweiligen Log-Kanal. Der Bot führt nur ein Verzeichnis darüber — der Link geht
                         direkt zur Nachricht in Discord.
@@ -643,8 +641,8 @@
                                     <a class="tz-haupt" href={altdatenLink(z)} target="_blank" rel="noreferrer">
                                         <span class="tz-titel">{z.ticket_name}</span>
                                         <span class="tz-bereich">{z.panel ?? '—'}</span>
-                                        <span class="tz-zeit mono">{zeit(z.closed_at)}</span>
-                                        <span class="tz-groesse mono">{groesse(z.size)}</span>
+                                        <span class="tz-zeit ar-zahl">{zeit(z.closed_at)}</span>
+                                        <span class="tz-groesse ar-zahl">{groesse(z.size)}</span>
                                         <span class="tz-pfeil" aria-hidden="true">↗</span>
                                     </a>
                                 </li>
@@ -653,7 +651,7 @@
                     {:else if listeLaedt}
                         <Skelett anzahl={5} rund={false} titel="Transcripts werden geladen" />
                     {:else}
-                        <p class="hinweis">Für diesen Server liegen keine Transcripts aus Ticket Tool vor.</p>
+                        <p class="hm-leer">Für diesen Server liegen keine Transcripts aus Ticket Tool vor.</p>
                     {/if}
                 {:else}
                     <form class="suche" on:submit|preventDefault={suchen}>
@@ -678,14 +676,14 @@
                                                     {#if z.claimed_by}
                                                         betreut von {z.claimed_by_name ?? z.claimed_by}
                                                     {:else}
-                                                        <span class="eis">niemand zuständig</span>
+                                                        <strong class="niemand">niemand zuständig</strong>
                                                     {/if}
                                                 {/if}
                                             </span>
                                         </span>
                                         <span class="tz-bereich">{z.panel ?? '—'}</span>
-                                        <span class="tz-status" class:eis={z.status === 'open'}>{statusText(z.status)}</span>
-                                        <span class="tz-zeit mono">{zeit(z.opened_at)}</span>
+                                        <span class="tz-status"><span class="ar-gravur" class:stark={z.status === 'open'}>{statusText(z.status)}</span></span>
+                                        <span class="tz-zeit ar-zahl">{zeit(z.opened_at)}</span>
                                     </button>
                                     <a
                                         class="tz-dc"
@@ -701,37 +699,38 @@
                         <Skelett anzahl={5} rund={false} titel="Tickets werden geladen" />
                     {:else if suche}
                         <div class="leer">
-                            <p class="hinweis">Kein Ticket passt zu „{suche}“. Gesucht wird im Kanalnamen (auch Teile, etwa die Nummer) und nach der Discord-ID des Eröffners.</p>
+                            <p class="hm-leer">Kein Ticket passt zu „{suche}“. Gesucht wird im Kanalnamen (auch Teile, etwa die Nummer) und nach der Discord-ID des Eröffners.</p>
                             <button class="knopf zweit klein" on:click={sucheLeeren}>Suche zurücksetzen</button>
                         </div>
                     {:else if reiter === 'offen'}
                         <div class="leer">
-                            <p class="hinweis">Gerade ist kein Ticket offen. Geschlossene findest du unter „Alle“.</p>
+                            <p class="hm-leer">Gerade ist kein Ticket offen. Geschlossene findest du unter „Alle“.</p>
                             <button class="knopf zweit klein" on:click={() => reiterWechseln('alle')}>Alle Tickets zeigen</button>
                         </div>
                     {:else}
-                        <p class="hinweis">Hier wurde noch kein Ticket eröffnet. Sobald jemand auf Discord eins aufmacht, steht es hier.</p>
+                        <p class="hm-leer">Hier wurde noch kein Ticket eröffnet. Sobald jemand auf Discord eins aufmacht, steht es hier.</p>
                     {/if}
                 {/if}
 
                 {#if reiter !== 'verwaltung' && seitenZahl > 1}
                     <div class="blaettern">
                         <button class="knopf zweit klein" disabled={aktuelleSeite === 0} on:click={() => blaettern(-1)}>← Zurück</button>
-                        <span class="mono">{aktuelleSeite + 1} / {seitenZahl}</span>
+                        <span class="ar-zahl">Seite {aktuelleSeite + 1} von {seitenZahl}</span>
                         <button class="knopf zweit klein" disabled={aktuelleSeite + 1 >= seitenZahl} on:click={() => blaettern(1)}>Weiter →</button>
                     </div>
                 {/if}
             </div>
 
             {#if reiter !== 'verwaltung' && reiter !== 'altdaten'}
+                <div class="auswertung">
                 {#if panels.length > 0}
-                    <section class="bereich auswertung">
-                        <h2>Bereiche</h2>
-                        <ul class="liste">
+                    <section class="hm-brett">
+                        <div class="ar-brett-kopf"><h2 class="hm-zwischen">Bereiche</h2><span>offen von gesamt</span></div>
+                        <ul class="hm-liste">
                             {#each panels as p (p.id)}
                                 <li class="panelzeile" class:still={!p.active}>
-                                    <span class="panel-name">{p.name}{#if !p.active}<span class="leise"> · stillgelegt</span>{/if}</span>
-                                    <span class="mono leise"><b class="offen-zahl">{p.open}</b> offen · {p.total} gesamt</span>
+                                    <span class="panel-name">{p.name}{#if !p.active}<span class="leise">, stillgelegt</span>{/if}</span>
+                                    <span class="ar-zahl panel-zahl"><b class:null={p.open === 0}>{p.open}</b> von {p.total}</span>
                                 </li>
                             {/each}
                         </ul>
@@ -739,18 +738,19 @@
                 {/if}
 
                 {#if stats?.visible && (stats.per_day ?? []).length > 0}
-                    <section class="bereich auswertung">
-                        <h2>Eröffnet in den letzten 30 Tagen</h2>
-                        <div class="kurve">
+                    <section class="hm-brett">
+                        <div class="ar-brett-kopf"><h2 class="hm-zwischen">Eröffnet in den letzten 30 Tagen</h2></div>
+                        <div class="kurve" role="img" aria-label="Neue Tickets je Tag, höchstens {spitze} an einem Tag">
                             {#each stats.per_day ?? [] as tag (tag.day)}
                                 <div class="balken" title="{tag.day}: {tag.count}">
-                                    <div class="fuellung" style="height: {(tag.count / spitze) * 100}%"></div>
-                                    <span class="tag mono">{datum(tag.day)}</span>
+                                    <div class="fuellung" style:height="{(tag.count / spitze) * 100}%"></div>
+                                    <span class="tag ar-zahl">{datum(tag.day)}</span>
                                 </div>
                             {/each}
                         </div>
                     </section>
                 {/if}
+                </div>
             {/if}
         {/if}
 
@@ -767,110 +767,82 @@
         display: grid;
         justify-items: start;
         gap: 4px;
-        padding-bottom: 16px;
+        padding: 16px 0;
     }
-    .leer .hinweis {
-        max-width: 60ch;
+    .leer .hm-leer {
         padding-bottom: 8px;
-    }
-    .sk-kennzahlen .zahl {
-        gap: 10px;
-    }
-    .sk-wert {
-        height: 34px;
-        width: 56px;
-    }
-    .sk-name {
-        height: 12px;
-        width: 88px;
     }
     .tickets-page {
         min-height: 60vh;
-        padding-bottom: 96px;
-    }
-    .bereich {
-        padding: 24px var(--rand) 0;
     }
     .fehlerzeile {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        margin: 0;
+        margin: 0 0 16px;
+    }
+    .ab {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 40px 64px;
+        padding-top: 8px;
+    }
+    .ab-text {
+        color: #e0d5c0;
+        max-width: 52ch;
+        margin-bottom: 24px;
+        text-wrap: pretty;
+    }
+    @media (max-width: 860px) {
+        .ab {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .ab > :global(:last-child) {
+            justify-self: center;
+        }
     }
 
-    /* --- Serverwahl -------------------------------------------------- */
+    /* --- Serverwahl: Messingrahmen + Haken (.ar-wahl) ---------------- */
     .server-wahl {
         display: flex;
         gap: 8px;
         flex-wrap: wrap;
-    }
-    .server {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        min-height: 44px;
-        padding: 0 16px;
-        border-radius: 999px;
-        box-shadow: inset 0 0 0 1px var(--rahmen);
-        color: var(--leise);
-        font-size: 0.9375rem;
-    }
-    .server:hover {
-        color: var(--text);
+        margin-bottom: 16px;
     }
     .server img {
         width: 22px;
         height: 22px;
         border-radius: 50%;
     }
-    .server .haken {
-        width: 14px;
-        height: 14px;
-        color: var(--akzent);
+
+    /* --- Lage als Satz (statt vier Kennzahl-Kacheln) ------------------ */
+    .lage {
+        color: #e0d5c0;
+        font-size: var(--h-m);
+        max-width: 70ch;
+        margin-bottom: 16px;
+        text-wrap: pretty;
+        /* Platz für die Zeilen reservieren, die der Satz echt braucht: Platzhalter und Satz brechen gleich um */
+        min-height: 3em;
     }
-    .server.aktiv {
+    .lage b {
         color: var(--text);
-        box-shadow: inset 0 0 0 2px var(--akzent);
-        background: rgba(0, 207, 255, 0.06);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+    .platzhalter-reiter {
+        height: 49px;
     }
 
-    /* --- Kennzahlen: Zahl groß, Etikett klein, nur Haarlinien -------- */
-    .kennzahlen {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        padding-bottom: 24px;
+    /* --- Liste auf dem Brett ---------------------------------------- */
+    .hm-reiter {
+        margin-bottom: 24px;
     }
-    .zahl {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        padding: 0 16px;
-        border-left: 1px solid var(--linie);
+    .suche-platz {
+        height: 74px;
     }
-    .zahl:first-child {
-        border-left: 0;
-        padding-left: 0;
-    }
-    .zahl .wert {
-        font-size: var(--t-zahl);
-        line-height: 1;
-        letter-spacing: -0.02em;
-    }
-    .zahl.wichtig .wert {
-        color: var(--eis);
-    }
-    .zahl .name {
-        color: var(--leise);
-        font-size: var(--t-s);
-    }
-
-    /* --- Reiter: Grundstil bringt .reiter mit ------------------------ */
-    .tickets-page :global(.reiter) {
-        margin-top: 8px;
-    }
-
-    /* --- Suche ------------------------------------------------------- */
     .suche {
         display: flex;
         align-items: flex-end;
@@ -880,81 +852,103 @@
     .suche .feld {
         flex: 1;
         min-width: 0;
-        padding: 8px 0;
+        padding: 0;
+        border: 0;
+    }
+    .suche .etikett {
+        display: block;
+        color: var(--leise);
+        font-size: var(--h-s);
+        margin-bottom: 4px;
     }
     .suche input {
-        font-size: 1.0625rem;
+        width: 100%;
+        min-height: 44px;
+        padding: 6px 12px;
+        border-radius: var(--radius);
+        background: var(--messing-grund);
+        box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.2);
+        color: var(--text);
+        font: inherit;
+        font-size: var(--h-s);
+        outline: none;
     }
-    .suche .knopf {
-        margin-bottom: 8px;
+    .suche input:focus-visible {
+        box-shadow: inset 0 0 0 2px var(--akzent);
     }
     .kurz {
-        padding-top: 0;
+        padding: 0 0 16px;
         max-width: 76ch;
     }
 
     /* --- Ticketliste wie ein Posteingang ----------------------------- */
+    .liste {
+        border-top: 1px solid var(--linie);
+        margin-top: 16px;
+    }
     .tz {
         display: grid;
         grid-template-columns: minmax(0, 1fr) 44px;
         align-items: center;
         border-bottom: 1px solid var(--linie);
     }
+    .tz:last-child {
+        border-bottom: 0;
+    }
     .tz.alt {
         grid-template-columns: minmax(0, 1fr);
     }
     .tz-haupt {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 180px 110px 150px;
+        grid-template-columns: minmax(0, 1fr) 170px 120px 150px;
         gap: 16px;
         align-items: center;
         min-height: 64px;
-        padding: 12px 12px;
-        margin: 0 -12px;
+        padding: 10px 8px;
+        margin: 0 -8px 0 -8px;
         text-align: left;
         border-radius: var(--radius);
-        transition: background var(--t-base) var(--ease);
+        font-size: var(--h-s);
     }
     .tz.alt .tz-haupt {
-        grid-template-columns: minmax(0, 1fr) 180px 150px 80px 20px;
+        grid-template-columns: minmax(0, 1fr) 170px 150px 80px 20px;
     }
     .tz-haupt:hover {
-        background: rgba(255, 255, 255, 0.04);
+        background: rgb(242 233 216 / 0.04);
     }
     .tz-titel {
         display: flex;
         flex-direction: column;
-        gap: 2px;
         min-width: 0;
-        font-weight: 600;
+        font-weight: 700;
     }
     .tz.alt .tz-titel {
-        font-weight: 600;
         overflow-wrap: anywhere;
     }
     .tz-titel b {
-        font-size: 1.0625rem;
-        font-weight: 600;
+        font-size: var(--h-m);
+        font-weight: 700;
+        line-height: 1.3;
         overflow-wrap: anywhere;
     }
     .tz-sub {
         font-weight: 400;
-        font-size: var(--t-s);
         color: var(--leise);
+    }
+    .tz-sub .niemand {
+        color: #e0d5c0;
+        font-size: var(--h-s);
+        font-weight: 700;
     }
     .tz-bereich,
-    .tz-status,
     .tz-groesse {
-        font-size: 0.9375rem;
-        color: var(--leise);
+        color: #d8ccb6;
         overflow-wrap: anywhere;
-    }
-    .tz-status.eis {
-        color: var(--eis);
     }
     .tz-zeit {
         color: var(--leise);
         text-align: right;
+        white-space: nowrap;
     }
     .tz-groesse {
         text-align: right;
@@ -968,13 +962,11 @@
         justify-content: center;
         min-width: 44px;
         min-height: 44px;
-        color: var(--leise);
+        color: var(--akzent);
+        font-weight: 700;
     }
     .tz-dc:hover {
-        color: var(--akzent);
-    }
-    .hinweis {
-        padding: 24px 0;
+        color: var(--akzent-hell);
     }
 
     .blaettern {
@@ -984,38 +976,49 @@
         gap: 16px;
         margin-top: 24px;
         color: var(--leise);
+        font-size: var(--h-s);
     }
     .blaettern .knopf:disabled {
         opacity: 0.35;
         pointer-events: none;
     }
 
-    /* --- Auswertung unter der Liste ---------------------------------- */
+    /* --- Auswertung unter der Liste: zwei Bretter nebeneinander ------ */
     .auswertung {
-        padding-top: 64px;
-    }
-    .auswertung h2 {
-        font-size: var(--t-l);
-        font-weight: 600;
-        margin-bottom: 16px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+        gap: 24px;
+        align-items: start;
+        margin-top: 24px;
     }
     .panelzeile {
         display: flex;
         justify-content: space-between;
         gap: 16px;
         align-items: center;
-        min-height: 48px;
-        padding: 8px 0;
-        border-bottom: 1px solid var(--linie);
+        min-height: 44px;
+        padding: 6px 0;
+        font-size: var(--h-s);
+    }
+    .panelzeile:last-child {
+        border-bottom: 0;
     }
     .panelzeile.still .panel-name {
         color: var(--leise);
     }
     .panel-name {
-        font-weight: 500;
+        font-weight: 700;
     }
-    .offen-zahl {
-        color: var(--eis);
+    .panel-zahl {
+        color: var(--leise);
+        white-space: nowrap;
+    }
+    .panel-zahl b {
+        color: var(--text);
+        font-weight: 700;
+    }
+    .panel-zahl b.null {
+        color: var(--leise);
         font-weight: 400;
     }
 
@@ -1023,8 +1026,8 @@
         display: flex;
         align-items: flex-end;
         gap: 3px;
-        height: 120px;
-        padding-bottom: 24px;
+        height: 160px;
+        padding-bottom: 28px;
         position: relative;
     }
     .balken {
@@ -1035,43 +1038,37 @@
         position: relative;
         min-width: 4px;
     }
+    /* Daten in hellem Holz, nicht antippbar: kein Messing */
     .fuellung {
         width: 100%;
-        background: var(--eis);
-        opacity: 0.7;
+        background: #cdbfa6;
+        opacity: 0.55;
         border-radius: 2px 2px 0 0;
         min-height: 2px;
     }
     .balken .tag {
         position: absolute;
-        bottom: -22px;
-        left: 50%;
-        transform: translateX(-50%);
-        font-size: 0.6875rem;
+        bottom: -28px;
+        left: 0;
+        font-size: var(--h-s);
         color: var(--leise);
         white-space: nowrap;
     }
-    /* Bei 30 Balken überlappen die Beschriftungen — nur jede fünfte zeigen. */
-    .balken:not(:nth-child(5n + 1)) .tag {
+    /* Bei 30 Balken überlappen die Beschriftungen — nur jede siebte zeigen. */
+    .balken:not(:nth-child(7n + 1)) .tag {
         display: none;
     }
 
     /* --- Verlauf ----------------------------------------------------- */
     .verlauf-kopf {
-        padding-top: 24px;
-        padding-bottom: 24px;
-        border-bottom: 1px solid var(--linie);
+        padding: 24px 0 24px;
     }
     .zurueck {
         margin-left: -8px;
         padding: 0 8px;
     }
     .verlauf-kopf h2 {
-        font-size: var(--t-xl);
-        font-weight: 600;
-        letter-spacing: -0.02em;
-        line-height: 1.1;
-        margin: 8px 0 16px;
+        margin: 8px 0 24px;
         overflow-wrap: anywhere;
     }
     .verlauf-kopf dl {
@@ -1079,26 +1076,27 @@
         grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
         gap: 16px 24px;
         margin-bottom: 8px;
+        font-size: var(--h-s);
     }
     .verlauf-kopf dt {
         color: var(--leise);
-        font-size: var(--t-s);
     }
     .verlauf-kopf dd {
         margin: 2px 0 0;
+        font-weight: 700;
     }
 
     .nachrichten {
-        padding: 16px 0 0;
-        max-width: 900px;
+        padding: 8px 0 24px;
+        max-width: 960px;
     }
     .tageszeile {
         display: flex;
         align-items: center;
         gap: 16px;
-        margin: 24px var(--rand) 8px;
+        margin: 24px 24px 8px;
         color: var(--leise);
-        font-size: 0.8125rem;
+        font-size: var(--h-s);
     }
     .tageszeile::before,
     .tageszeile::after {
@@ -1111,14 +1109,14 @@
         display: grid;
         grid-template-columns: 40px minmax(0, 1fr);
         gap: 16px;
-        padding: 2px var(--rand);
+        padding: 2px 24px;
     }
     .msg.mit-kopf {
         margin-top: 16px;
         padding-top: 4px;
     }
     .msg:hover {
-        background: rgba(255, 255, 255, 0.025);
+        background: rgb(242 233 216 / 0.03);
     }
     .msg.geloescht .msg-inhalt {
         opacity: 0.6;
@@ -1134,16 +1132,17 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-weight: 600;
-        font-size: 1.0625rem;
+        font-weight: 700;
+        font-size: var(--h-s);
         color: var(--text);
-        background: hsl(var(--h) 28% 26%);
+        /* ruhig, aber je Autor unterscheidbar; Sättigung niedrig, damit es im Holz kein Regenbogen wird */
+        background: hsl(var(--h) 20% 27%);
     }
     .nebenzeit {
         visibility: hidden;
-        font-size: 0.6875rem;
+        font-size: var(--h-s);
         color: var(--leise);
-        line-height: 1.55;
+        line-height: 1.5;
     }
     .msg:hover .nebenzeit {
         visibility: visible;
@@ -1153,33 +1152,30 @@
         align-items: baseline;
         gap: 8px;
         flex-wrap: wrap;
+        font-size: var(--h-s);
     }
     .autor {
-        font-weight: 600;
+        font-weight: 700;
     }
     .bot {
-        font-size: 0.6875rem;
         padding: 0 6px;
         border-radius: 4px;
-        box-shadow: inset 0 0 0 1px var(--rahmen);
-        color: var(--leise);
+        background: var(--messing-grund);
+        box-shadow: inset 0 0 0 1px rgb(242 233 216 / 0.14);
+        color: #d8ccb6;
     }
-    .msg-kopf time {
-        font-size: 0.75rem;
-        color: var(--leise);
-    }
+    .msg-kopf time,
     .marke {
-        font-size: 0.75rem;
         color: var(--leise);
     }
     .marke.rot {
-        color: #ffb4a8;
+        color: #f0b3a3;
     }
     .text {
         white-space: pre-wrap;
         overflow-wrap: anywhere;
         line-height: 1.5;
-        font-size: 0.9375rem;
+        font-size: var(--h-s);
     }
     .text :global(a) {
         color: var(--akzent);
@@ -1191,7 +1187,7 @@
         font-size: 0.85em;
         padding: 1px 6px;
         border-radius: 4px;
-        background: var(--fl);
+        background: var(--messing-grund);
         box-shadow: inset 0 0 0 1px var(--linie);
     }
     .text :global(pre) {
@@ -1199,28 +1195,28 @@
         font-size: 0.8125rem;
         margin: 4px 0;
         padding: 8px 12px;
-        border-radius: 8px;
-        background: var(--fl);
+        border-radius: 4px;
+        background: var(--messing-grund);
         box-shadow: inset 0 0 0 1px var(--linie);
         overflow-x: auto;
         white-space: pre;
     }
 
+    /* Discord-Embed im Verlauf: die Leiste links ist Discords eigene Kennzeichnung, hier neutral */
     .embed {
         margin-top: 8px;
         padding: 8px 16px 12px;
         max-width: 560px;
-        border-radius: 8px;
-        background: var(--fl);
+        border-radius: 4px;
+        background: var(--messing-grund);
         border-left: 3px solid var(--rahmen);
-        font-size: 0.9375rem;
+        font-size: var(--h-s);
     }
     .e-leise {
-        font-size: 0.8125rem;
         color: var(--leise);
     }
     .e-titel {
-        font-weight: 600;
+        font-weight: 700;
         margin: 2px 0;
     }
     .e-titel a {
@@ -1229,16 +1225,13 @@
     .e-feld {
         margin-top: 8px;
     }
-    .e-feld b {
-        font-size: 0.875rem;
-    }
     .e-fuss {
         margin-top: 8px;
     }
 
     .anhang-bild {
         max-width: min(100%, 420px);
-        border-radius: 8px;
+        border-radius: 4px;
         margin-top: 8px;
     }
     .anhang {
@@ -1248,19 +1241,24 @@
         min-height: 44px;
         margin-top: 8px;
         padding: 0 16px;
-        border-radius: 8px;
-        box-shadow: inset 0 0 0 1px var(--linie);
+        border-radius: 4px;
+        background: var(--messing-grund);
+        box-shadow: inset 0 0 0 1px rgb(226 181 88 / 0.45);
         color: var(--akzent);
-        font-size: 0.875rem;
+        font-size: var(--h-s);
+        font-weight: 700;
     }
     .anhang:hover {
-        box-shadow: inset 0 0 0 1px var(--rahmen);
+        box-shadow: inset 0 0 0 1px var(--akzent);
     }
     .anhang span {
         color: var(--leise);
+        font-weight: 400;
     }
     .anhang.fehlt {
         color: var(--leise);
+        box-shadow: inset 0 0 0 1px var(--linie);
+        font-weight: 400;
     }
 
     @media (max-width: 860px) {
@@ -1277,16 +1275,13 @@
         .tz-zeit {
             grid-area: zeit;
             align-self: start;
-            font-size: 0.75rem;
         }
         .tz-bereich {
             grid-area: bereich;
-            font-size: 0.875rem;
         }
         .tz-status {
             grid-area: status;
             text-align: right;
-            font-size: 0.875rem;
         }
         .tz.alt .tz-haupt {
             grid-template-columns: minmax(0, 1fr) auto;
@@ -1300,27 +1295,22 @@
         .tz-pfeil {
             display: none;
         }
+        .lage {
+            min-height: 4.5em;
+        }
     }
     @media (max-width: 560px) {
-        .kennzahlen {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            row-gap: 16px;
-        }
-        .zahl:nth-child(odd) {
-            border-left: 0;
-            padding-left: 0;
-        }
-        .zahl .wert {
-            font-size: 1.75rem;
-        }
         .msg {
             grid-template-columns: 32px minmax(0, 1fr);
             gap: 12px;
+            padding: 2px 4px;
+        }
+        .tageszeile {
+            margin-inline: 4px;
         }
         .avatar {
             width: 32px;
             height: 32px;
-            font-size: 0.9375rem;
         }
         .nebenzeit {
             display: none;
@@ -1328,7 +1318,18 @@
         .suche .knopf {
             padding-inline: 14px;
         }
-    }
-    @media (prefers-reduced-motion: reduce) {
+        /* zwei Zeilen: Titel + Zustand, darunter Bereich + Zeit */
+        .tz-haupt {
+            grid-template-areas:
+                'titel status'
+                'bereich zeit';
+            gap: 4px 12px;
+        }
+        .tz-status {
+            align-self: start;
+        }
+        .tz-zeit {
+            align-self: center;
+        }
     }
 </style>

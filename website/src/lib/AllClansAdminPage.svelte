@@ -2,7 +2,8 @@
     import Skelett from './Skelett.svelte';
     import { onMount, createEventDispatcher } from 'svelte';
     import { user, loading as authLoading } from './auth';
-    import { getClanColor, getClanBadgeUrl } from './clanDisplay';
+    import { getClanBadgeUrl } from './clanDisplay';
+    import './heim/arbeit.css';
 
     export let theme: 'dark' | 'light' = 'dark';
     export let apiBaseUrl: string;
@@ -108,20 +109,26 @@
     ].filter((g) => g.clans.length > 0);
 </script>
 
-<section class="seitenkopf">
-    <h1 class="d">Alle <span class="eis">Clans</span></h1>
-    <p class="neben">Admin-Ansicht: jeder Clan der LOST Family, in beiden Spielen.</p>
-</section>
+<div class="hm-seite ar-flaeche">
+    <section class="hm-kopf ar-kopf">
+        <h1 class="hm-titel mittel">Alle Clans</h1>
+        <p class="hm-satz">
+            Admin-Ansicht: jeder Clan der LOST Family,
+            {#if !loading && !error}<b>{cocClans.length}</b> in Clash of Clans und <b>{crClans.length}</b> in Clash Royale.{:else}<span class="ar-platz"></span> in Clash of Clans und <span class="ar-platz"></span> in Clash Royale.{/if}
+        </p>
+    </section>
 
 {#if loading}
-    <section class="abschnitt">
-        <Skelett anzahl={8} titel="Clans werden geladen" />
-    </section>
+    <div class="gruppen">
+        {#each [9, 3] as n}
+            <section class="hm-brett"><div class="sk-titel skelett" aria-hidden="true"><span class="sk"></span></div><Skelett anzahl={n} titel="Clans werden geladen" /></section>
+        {/each}
+    </div>
 {:else if error}
-    <section class="abschnitt">
+    <section class="hm-brett">
         {#if error === 'Administrator-Zutritt verweigert.'}
-            <h2 class="d">Zutritt verweigert</h2>
-            <p class="leise sperr-text">
+            <h2 class="hm-zwischen">Zutritt verweigert</h2>
+            <p class="hm-leer sperr-text">
                 Du benötigst Administrator-Rechte, um auf diese Seite zuzugreifen.
             </p>
             <div class="aktionen">
@@ -138,85 +145,83 @@
         {/if}
     </section>
 {:else}
-    <section class="abschnitt">
-        {#if gruppen.length === 0}
-            <p class="hinweis">Keine Clans gefunden.</p>
-        {/if}
+    {#if gruppen.length === 0}
+        <p class="hm-leer">Keine Clans gefunden. Die Liste kommt aus den Bots; läuft einer nicht, bleibt sie leer.</p>
+    {/if}
+    <div class="gruppen">
         {#each gruppen as g}
-            <div class="abschnitt-kopf gk">
-                <h2 class="d">{g.name}</h2>
-                <span class="mono leise">{g.clans.length} Clans</span>
-            </div>
-            <div class="liste gl">
-                {#each g.clans as clan}
-                    <button
-                        class="zeile clan"
-                        on:click={() => navigateToClan(clan)}
-                        style="--clan-color: {getClanColor(clan.nameDB, clan.index)}"
-                    >
-                        <span class="wappen">
-                            {#if getClanBadgeUrl(clan)}
-                                <img src={getClanBadgeUrl(clan)} alt="" />
-                            {:else}
-                                <span class="platzhalter">{(clan.nameDB || 'C').charAt(0)}</span>
-                            {/if}
-                        </span>
-                        <span class="info">
-                            <span class="name">{clan.nameDB || clan.tag}</span>
-                            <span class="mono leise">{clan.tag}</span>
-                        </span>
-                        <span class="mono leise nr">#{clan.index}</span>
-                        <span class="pf" aria-hidden="true">→</span>
-                    </button>
-                {/each}
-            </div>
+            <section class="hm-brett">
+                <div class="ar-brett-kopf">
+                    <h2 class="hm-zwischen">{g.name}</h2>
+                    <span>{g.clans.length} Clans</span>
+                </div>
+                <ul class="hm-liste">
+                    {#each g.clans as clan}
+                        <li>
+                            <button class="clan" on:click={() => navigateToClan(clan)}>
+                                <span class="wappen">
+                                    {#if getClanBadgeUrl(clan)}
+                                        <img src={getClanBadgeUrl(clan)} alt="" width="40" height="40" />
+                                    {:else}
+                                        <span class="platzhalter">{(clan.nameDB || 'C').charAt(0)}</span>
+                                    {/if}
+                                </span>
+                                <span class="info">
+                                    <span class="name">{clan.nameDB || clan.tag}</span>
+                                    <span class="mono">{clan.tag}</span>
+                                </span>
+                                <span class="nr ar-zahl">Nr. {clan.index}</span>
+                                <svg class="pf" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                            </button>
+                        </li>
+                    {/each}
+                </ul>
+            </section>
         {/each}
-    </section>
+    </div>
 {/if}
+</div>
 
 <style>
-    .sperr-text { max-width: 48ch; margin: 16px 0 24px; }
+    .sperr-text { margin: 12px 0 24px; }
     .aktionen { display: flex; flex-wrap: wrap; gap: 12px; }
-    .gk { margin-bottom: 16px; }
-    .gk h2 { font-size: var(--t-xl); letter-spacing: -0.02em; }
-    .gl { margin-bottom: 48px; }
-    .gl:last-child { margin-bottom: 0; }
-    .zeile.clan {
-        width: calc(100% + 24px);
-        grid-template-columns: 44px minmax(0, 1fr) auto 20px;
+    .gruppen {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+        gap: 24px;
+        align-items: start;
+    }
+    .sk-titel .sk { height: 22px; width: 160px; margin: 4px 0 18px; }
+    .clan {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr) auto 16px;
         gap: 16px;
+        align-items: center;
+        width: calc(100% + 16px);
         min-height: 64px;
+        padding: 10px 8px;
+        margin: 0 -8px;
         text-align: left;
-        cursor: pointer;
-        border-radius: 0;
-        position: relative;
-        padding-left: 16px;
+        border-radius: var(--radius);
     }
-    .zeile.clan::before {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 16px;
-        bottom: 16px;
-        width: 3px;
-        border-radius: 2px;
-        background: var(--clan-color);
-    }
-    .zeile.clan:hover { background: rgba(255, 255, 255, 0.04); }
-    .zeile.clan:hover .pf { color: var(--akzent); }
-    .wappen { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
-    .wappen img { width: 44px; height: 44px; object-fit: contain; }
+    .clan:hover { background: rgb(242 233 216 / 0.04); }
+    .clan:hover .pf { color: var(--akzent); }
+    .wappen { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+    .wappen img { width: 40px; height: 40px; object-fit: contain; }
     .platzhalter {
-        width: 44px; height: 44px; border-radius: 50%;
+        width: 40px; height: 40px; border-radius: 50%;
         display: flex; align-items: center; justify-content: center;
         box-shadow: inset 0 0 0 1px var(--rahmen);
-        font-weight: 600;
+        font-weight: 700;
     }
     .info { display: flex; flex-direction: column; min-width: 0; }
-    .name { font-size: var(--t-l); font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-    .pf { color: var(--leise); }
+    .name { font-size: var(--h-m); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+    .nr { color: var(--leise); font-size: var(--h-s); white-space: nowrap; }
+    .pf { width: 16px; height: 16px; color: var(--leise); }
     @media (max-width: 640px) {
         .nr { display: none; }
-        .zeile.clan { grid-template-columns: 44px minmax(0, 1fr) 20px; }
+        .clan { grid-template-columns: 40px minmax(0, 1fr) 16px; }
     }
+    /* letzte Zeile auf dem Brett ohne Haarlinie (die Brettkante schließt ab) */
+    .hm-liste > li:last-child { border-bottom: 0; }
 </style>
