@@ -591,8 +591,8 @@
                             {#if gewaehlt}
                                 <div class="reihe">
                                     <div class="umschalter" role="radiogroup" aria-label="Status">
-                                        <button type="button" role="radio" aria-checked={neuStatus === 'signup'} class:aktiv={neuStatus === 'signup'} on:click={() => (neuStatus = 'signup')}>Dabei</button>
-                                        <button type="button" role="radio" aria-checked={neuStatus === 'signoff'} class:aktiv={neuStatus === 'signoff'} on:click={() => (neuStatus = 'signoff')}>Abgemeldet</button>
+                                        <button type="button" role="radio" aria-checked={neuStatus === 'signup'} class:aktiv={neuStatus === 'signup'} on:click={() => (neuStatus = 'signup')}>{#if neuStatus === 'signup'}<svg class="haken" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}Dabei</button>
+                                        <button type="button" role="radio" aria-checked={neuStatus === 'signoff'} class:aktiv={neuStatus === 'signoff'} on:click={() => (neuStatus = 'signoff')}>{#if neuStatus === 'signoff'}<svg class="haken" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}Abgemeldet</button>
                                     </div>
                                     <button type="button" class="knopf klein" on:click={rosterEintragen} disabled={beschaeftigt || !!imRoster}
                                         >Eintragen</button
@@ -919,9 +919,21 @@
         border-radius: 999px;
         color: var(--leise);
     }
+    /* Gewähltes auch ohne Farbe erkennbar: Fläche + Rahmen + Haken (DESIGN.md Bedien-Regeln) */
+    .umschalter button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
     .umschalter button.aktiv {
         background: rgba(255, 255, 255, 0.1);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
         color: var(--text);
+    }
+    .haken {
+        width: 14px;
+        height: 14px;
+        flex: none;
     }
 
     .teams {

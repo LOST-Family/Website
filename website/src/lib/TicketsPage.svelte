@@ -414,6 +414,7 @@
                     >
                         {#if g.icon}<img src={g.icon} alt="" />{/if}
                         {g.name}
+                        {#if guild?.id === g.id}<svg class="haken" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
                     </button>
                 {/each}
             </div>
@@ -822,6 +823,11 @@
         width: 22px;
         height: 22px;
         border-radius: 50%;
+    }
+    .server .haken {
+        width: 14px;
+        height: 14px;
+        color: var(--akzent);
     }
     .server.aktiv {
         color: var(--text);
