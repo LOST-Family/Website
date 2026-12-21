@@ -23,7 +23,7 @@
     import CWLPage from './lib/CWLPage.svelte';
     import AufstellungPage from './lib/AufstellungPage.svelte';
     import Fuss from './lib/Fuss.svelte';
-    import Skelett from './lib/Skelett.svelte';
+    import ClansDetailSkelett from './lib/heim/clans-detail-skelett.svelte';
     import Tuerschild from './lib/heim/arbeit-tuerschild.svelte';
     import Schluesselbrett from './lib/heim/arbeit-schluesselbrett.svelte';
     // Vereinsheim-Stil für alle Seiten (Holz, Vollkorn, Messing) und die gemeinsamen Materialien
@@ -233,7 +233,7 @@
             />
         {:else if currentPath.startsWith('/coc/clan/')}
             {#if $loading}
-                <Skelett art="kopf" titel="Clan wird geladen" /><div class="sk-rand"><Skelett anzahl={8} titel="Mitglieder werden geladen" /></div>
+                <ClansDetailSkelett />
             {:else if !$user}
                 {@render anmeldungNoetig()}
             {:else}
@@ -252,7 +252,7 @@
              Auseinanderlaufen. -->
         {:else if currentPath.startsWith('/cr/clan/') || currentPath.startsWith('/bs/clan/')}
             {#if $loading}
-                <Skelett art="kopf" titel="Clan wird geladen" /><div class="sk-rand"><Skelett anzahl={8} titel="Mitglieder werden geladen" /></div>
+                <ClansDetailSkelett />
             {:else if !$user}
                 {@render anmeldungNoetig()}
             {:else}
@@ -268,7 +268,7 @@
         {:else if currentPath.startsWith('/clan/')}
             <!-- Legacy route - redirect to CoC -->
             {#if $loading}
-                <Skelett art="kopf" titel="Clan wird geladen" /><div class="sk-rand"><Skelett anzahl={8} titel="Mitglieder werden geladen" /></div>
+                <ClansDetailSkelett />
             {:else if !$user}
                 {@render anmeldungNoetig()}
             {:else}
@@ -298,7 +298,6 @@
 <Fuss />
 
 <style>
-    .sk-rand { padding: 24px var(--rand) 0; }
     /* Hinweisseiten (Erst anmelden, nicht gefunden): Text links, ruhiges Bild rechts; am Handy darunter */
     .anmeldung {
         display: grid;
