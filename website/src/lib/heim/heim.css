@@ -215,3 +215,10 @@ html.heim .skelett .sk {
 html.heim .initiale {
   background: #3a2f24;
 }
+/* Konto-Knopf so hoch wie „Anmelden“: .konto ist ein Block um einen inline-flex-Knopf, die Zeilenhöhe von Vollkorn
+   machte ihn 47,5 statt 44 px – nach dem Anmelden rutschte die ganze Seite 3,5 px (CLS, gemessen auf /coc/aufstellung). */
+@media (min-width: 901px) {
+  html.heim .konto {
+    display: flex;
+  }
+}
