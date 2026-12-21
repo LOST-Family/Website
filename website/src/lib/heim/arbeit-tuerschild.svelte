@@ -16,8 +16,8 @@
         display: grid;
         justify-items: center;
         gap: 2px;
-        width: min(100%, 340px);
-        padding: 32px 40px 36px;
+        width: min(100%, 400px);
+        padding: 32px 32px 36px;
         border-radius: 4px;
         background: var(--holz-tafel);
         box-shadow:
@@ -42,7 +42,8 @@
         letter-spacing: 0.04em;
     }
     .gross {
-        font-size: clamp(2.25rem, 4.2vw, 3rem);
+        /* dieselbe Stufe wie die Seitenüberschrift (.hm-titel.mittel): keine vierte Schriftgröße */
+        font-size: clamp(2.25rem, 4.2vw, 3.5rem);
         font-weight: 700;
         letter-spacing: 0.01em;
     }

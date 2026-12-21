@@ -1402,8 +1402,8 @@
 
                     <div class="titelzeile">
                         <h2>Menü in #{menu.channel_name ?? menu.channel_id}</h2>
-                        <span class="etikett ar-zahl">Nr. {menu.id}</span>
-                        <span class="ar-gravur" class:stark={menu.posted}>{menu.posted ? 'gepostet' : 'nicht gepostet'}</span>
+                        <span class="titel-rechts"><span class="etikett ar-zahl">Nr. {menu.id}</span>
+                        <span class="ar-gravur" class:stark={menu.posted}>{menu.posted ? 'gepostet' : 'nicht gepostet'}</span></span>
                     </div>
 
                     {#if istUngeglichen(menu, ungeglichen)}
@@ -1895,6 +1895,11 @@
         overflow-wrap: anywhere;
     }
     /* Jeder Abschnitt ein Brett (Holzfläche mit Haarlinie), keine schwebende Karte */
+    .titel-rechts {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+    }
     .block {
         margin-top: 16px;
         padding: 24px;
@@ -2154,8 +2159,11 @@
         font-size: var(--h-m);
         line-height: 1.25;
     }
-    .zeilenknopf.still {
-        opacity: 0.55;
+    /* inaktiv: Name leiser, das Wort „inaktiv“ steht dabei (nicht nur blasser, Kontrast bleibt) */
+    .zeilenknopf.still .name,
+    .zeilenknopf.still .zahlen b {
+        color: var(--leise);
+        font-weight: 400;
     }
     .haupt {
         display: flex;

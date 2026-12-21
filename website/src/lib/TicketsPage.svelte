@@ -377,7 +377,9 @@
             <h1 class="hm-titel mittel">Tickets</h1>
             <p class="hm-satz">Was du hier siehst, entspricht deinen Rollen auf Discord.</p>
         </section>
-        <div class="bereich"><Skelett anzahl={6} rund={false} titel="Tickets werden geladen" /></div>
+        <!-- Solange die Anmeldung geprüft wird, ist offen, wie viele Server darüber stehen (eine oder zwei Reihen):
+             ein Skelett hier würde danach nach unten rutschen. Darum nur der Kopf; das Skelett kommt mit der Serverwahl. -->
+        <span class="nur-vorleser" role="status">Tickets werden geladen …</span>
     {:else if !$user}
         <section class="hm-kopf ar-kopf">
             <h1 class="hm-titel mittel">Tickets</h1>
@@ -434,7 +436,11 @@
             </div>
         {/if}
 
-        {#if laedt}
+        {#if laedt && !verwaltungGeladen}
+            <!-- Erst wenn feststeht, welche Server oben stehen (eine oder zwei Reihen), kommt das Skelett –
+                 sonst rutschte es nach unten, sobald die Serverwahl erscheint. -->
+            <span class="nur-vorleser" role="status">Tickets werden geladen …</span>
+        {:else if laedt}
             <!-- Platzhalter in der Form der Übersicht: Kennzahlen, Reiter, Zeilen -->
             <p class="lage" aria-hidden="true">
                 Gerade <span class="ar-platz"></span> offen, <span class="ar-platz"></span> davon hat noch niemand übernommen.
@@ -670,7 +676,7 @@
                                                     {#if z.claimed_by}
                                                         betreut von {z.claimed_by_name ?? z.claimed_by}
                                                     {:else}
-                                                        <b class="niemand">niemand zuständig</b>
+                                                        <strong class="niemand">niemand zuständig</strong>
                                                     {/if}
                                                 {/if}
                                             </span>
