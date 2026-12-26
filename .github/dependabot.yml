@@ -9,6 +9,13 @@ updates:
       directory: '/website/' # Location of package manifests
       schedule:
           interval: 'weekly'
+      ignore:
+          # TypeScript 7 (nativer Compiler): svelte-check 4.8 kann es nur
+          # "experimental" und braucht dafuer @sveltejs/ts-content-mapper im
+          # tsconfig (geprueft 26.12.2026, #102; davor #85). Erst wieder
+          # freigeben, wenn svelte-check TS 7 regulaer unterstuetzt.
+          - dependency-name: 'typescript'
+            update-types: ['version-update:semver-major']
 
     # Enable version updates for Cargo
     - package-ecosystem: 'cargo'
