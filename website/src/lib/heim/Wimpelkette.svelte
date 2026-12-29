@@ -189,6 +189,11 @@
     .v {
         white-space: nowrap;
     }
+    /* Aufnahmebedingungen können länger sein („Aufstieg aus LOST F2P 2“): zwei Zeilen statt abgeschnitten */
+    .coc .v {
+        white-space: normal;
+        text-wrap: balance;
+    }
     .f {
         font-variant-numeric: tabular-nums;
     }

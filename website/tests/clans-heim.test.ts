@@ -36,10 +36,8 @@ test('Wimpeltexte: frei/voll und Bedingung', () => {
     assert.equal(freiWort(50, 50), 'voll');
     assert.equal(freiWort(54, 50), 'voll');
     assert.equal(freiWort(null, 50), '');
-    assert.equal(bedingungWort('coc', 12, null), 'ab Rathaus 12');
-    assert.equal(bedingungWort('coc', null, 5000), 'jedes Rathaus');
-    assert.equal(bedingungWort('cr', null, 10000), 'ab 10.000 Pok.');
-    assert.equal(bedingungWort('bs', null, 0), 'ohne Pokalgrenze');
+    assert.equal(bedingungWort(10000), 'ab 10.000 Pok.');
+    assert.equal(bedingungWort(0), 'ohne Pokalgrenze');
 });
 
 test('Gruppen: CoC nach Namen, CR/BS eine Gruppe, leere weg', () => {

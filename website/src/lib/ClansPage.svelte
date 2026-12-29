@@ -8,6 +8,7 @@
     import { getClanBadgeUrl, wappenKlein } from './clanDisplay';
     import ClansWand, { type WandClan } from './heim/clans-wand.svelte';
     import { PLAETZE, bedingungWort, clanGruppen, wandSatz } from './heim/clans-daten';
+    import { ladeAufnahme } from './heim/aufnahme';
     import { vorrat as ausVorrat, merke } from './vorrat';
 
     export let theme: 'dark' | 'light' = 'dark';
@@ -48,8 +49,8 @@
     ];
     // Mitgliederzahl je Clan-Tag, kommt nach der Liste nach
     let counts: Record<string, number> = {};
-    // Bedingung je Clan-Tag (Rathaus bzw. Trophäen) aus der Detailabfrage, die auch die
-    // Startseite benutzt; kommt nach der Liste, der Platz auf dem Wimpel ist reserviert.
+    // Bedingung je Clan-Tag: CoC aus der Discord-Übersicht (heim/aufnahme.ts), CR/BS die
+    // Trophäen aus der Detailabfrage, die auch die Startseite benutzt; kommt nach der Liste, der Platz auf dem Wimpel ist reserviert.
     let bedingungen: Record<string, string> = {};
 
     function go(e: MouseEvent, pfad: string) {
@@ -92,6 +93,14 @@
     }
 
     async function loadBedingungen(list: Clan[], prefix: string, spiel: GameType) {
+        if (spiel === 'coc') {
+            const aufnahme = await ladeAufnahme();
+            if (prefix !== apiPrefix) return;
+            // Ohne Eintrag bleibt die Zeile leer – der Wert aus dem Spiel wäre falsch.
+            bedingungen = Object.fromEntries(list.map((c) => [c.tag, aufnahme[c.tag] ?? '']));
+            merke(`bedingung${prefix}`, bedingungen);
+            return;
+        }
         await Promise.all(
             list.map(async (c) => {
                 let wort = '';
@@ -99,10 +108,10 @@
                     const res = await fetch(`${apiBaseUrl}${prefix}/clans/${encodeURIComponent(c.tag)}`);
                     if (res.ok) {
                         const d = await res.json();
-                        wort = bedingungWort(spiel, d?.requiredTownhallLevel, d?.requiredTrophies);
+                        wort = bedingungWort(d?.requiredTrophies);
                     }
                 } catch {
-                    /* ohne Bedingung bleibt die Zeile „offen für alle“ */
+                    /* ohne Antwort bleibt die Zeile leer */
                 }
                 if (prefix !== apiPrefix) return;
                 bedingungen = { ...bedingungen, [c.tag]: wort };

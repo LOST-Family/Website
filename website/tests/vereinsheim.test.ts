@@ -28,7 +28,7 @@ const kurz = (d: Date) => `${d.getDate()}.${d.getMonth() + 1}.`;
 function clan(name: string, liga: string | null, serie: number | null = null): Clan {
     return {
         typ: 'coc', name, tag: '#' + name.replace(/\W/g, ''), wappen: null, mitglieder: 40, kapazitaet: 50, frei: 10,
-        rathaus: 16, pokaleAb: null, liga, serie, pfad: 'coc/clan/X',
+        aufnahme: 'ab Rathaus 16', pokaleAb: null, liga, serie, pfad: 'coc/clan/X',
     };
 }
 
@@ -134,9 +134,10 @@ test('Abzeichen: nur ein Clan, die längste Serie ab 10', () => {
 });
 
 test('Wimpeltexte', () => {
-    assert.equal(bedingung({ typ: 'coc', rathaus: 16, pokaleAb: null }), 'ab Rathaus 16');
-    assert.equal(bedingung({ typ: 'bs', rathaus: null, pokaleAb: 90000 }), 'ab 90.000 Pok.');
-    assert.equal(bedingung({ typ: 'cr', rathaus: null, pokaleAb: null }), null);
+    assert.equal(bedingung({ typ: 'coc', aufnahme: 'Rathaus 9 bis 15', pokaleAb: 5000 }), 'Rathaus 9 bis 15');
+    assert.equal(bedingung({ typ: 'coc', aufnahme: null, pokaleAb: 5000 }), null);
+    assert.equal(bedingung({ typ: 'bs', aufnahme: null, pokaleAb: 90000 }), 'ab 90.000 Pok.');
+    assert.equal(bedingung({ typ: 'cr', aufnahme: null, pokaleAb: null }), null);
     assert.equal(freiText(0), 'voll');
     assert.equal(freiText(-3), 'voll');
     assert.equal(freiText(1), '1 frei');

@@ -54,7 +54,7 @@
                     {/if}
                     <span class="wz-name">{c.name}</span>
                     <span class="wz-zeile wz-bed">
-                        {#if c.bedingung === undefined}<span class="wz-sk" aria-hidden="true"></span>{:else}{c.bedingung}{/if}
+                        {#if c.bedingung === undefined}<span class="wz-sk" aria-hidden="true"></span>{:else}{c.bedingung || '\u00a0'}{/if}
                     </span>
                     <span class="wz-zeile wz-zahl">
                         {#if c.mitglieder === null}&nbsp;{:else}<span class="nur-vorleser">Mitglieder: </span>{c.mitglieder} von {plaetze}{/if}
@@ -181,6 +181,15 @@
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
     }
+    /* Aufnahmebedingungen können länger sein („Aufstieg aus LOST F2P 2“): zwei Zeilen statt abgeschnitten */
+    .coc .wz-bed {
+        white-space: normal;
+        text-wrap: balance;
+    }
+    /* … und dafür etwas längerer Filz, sonst schneidet die Spitze „voll“ an */
+    .coc .wz-fahne {
+        height: 316px;
+    }
     .wz-frei {
         font-weight: 700;
         color: var(--text);
@@ -248,6 +257,13 @@
         }
         .wz-sk {
             width: 72px;
+        }
+        /* „ab Rathaus 14,“ passt sonst um einen Pixel nicht in eine Zeile */
+        .coc .wz-bed {
+            margin-inline: -3px;
+        }
+        .coc .wz-fahne {
+            height: 260px;
         }
         .wz-tag {
             font-size: 0.75rem;

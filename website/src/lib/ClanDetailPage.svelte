@@ -4,6 +4,7 @@
     import ClansDetailSkelett from './heim/clans-detail-skelett.svelte';
     import './heim/clans-kader.css';
     import { aufstellung } from './heim/clans-daten';
+    import { ladeAufnahme, type Aufnahme } from './heim/aufnahme';
     import { passtZurSuche } from './suche';
     import { user, userOverride, hasRequiredRole } from './auth';
     import PlayerDetailModal from './PlayerDetailModal.svelte';
@@ -35,7 +36,6 @@
         clanPoints: number;
         clanVersusPoints: number;
         requiredTrophies: number;
-        requiredTownhallLevel?: number;
         warFrequency: string;
         // Die API schreibt warWinStreak; warWinstreak stand hier früher und blieb immer leer (zeigte 0).
         warWinStreak?: number;
@@ -105,6 +105,8 @@
 
     let clan: Clan | null = null;
     let clanConfig: any = null;
+    // Echte Aufnahmebedingungen aus der Discord-Übersicht, nicht der Wert aus dem Spiel
+    let aufnahme: Aufnahme = {};
     let members: Player[] = [];
     let loading = true;
     let error: string | null = null;
@@ -247,11 +249,14 @@
         const configAnfrage = fetch(`${apiBaseUrl}/api/coc/clans/${encodedTag}/config`, { credentials: 'include' })
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null); // Gäste sehen keine Einstellungen
+        const aufnahmeAnfrage = ladeAufnahme();
         const mitgliederAnfrage = fetch(`${apiBaseUrl}/api/coc/clans/${encodedTag}/members`, { credentials: 'include' });
         try {
             const clanRes = await clanAnfrage;
             if (!clanRes.ok) throw new Error('Clan nicht gefunden');
-            clan = await clanRes.json();
+            const clanDaten = await clanRes.json();
+            aufnahme = await aufnahmeAnfrage;
+            clan = clanDaten;
             loading = false;
 
             clanConfig = await configAnfrage;
@@ -586,7 +591,7 @@
     $: kopfEck = clan
         ? [
               { etikett: 'Beitritt', wert: clan.type === 'inviteOnly' ? 'auf Einladung' : clan.type === 'open' ? 'offen' : 'geschlossen' },
-              ...(clan.requiredTownhallLevel ? [{ etikett: 'Bedingung', wert: `ab Rathaus ${clan.requiredTownhallLevel}` }] : []),
+              ...(aufnahme[clan.tag] ? [{ etikett: 'Bedingung', wert: aufnahme[clan.tag] }] : []),
               { etikett: 'Standort', wert: clan.location?.name || 'unbekannt' },
               { etikett: 'Sprache', wert: clan.chatLanguage?.name || 'Deutsch' },
               { etikett: 'Kriege', wert: clan.warFrequency === 'always' ? 'immer' : clan.warFrequency === 'never' ? 'nie' : 'regelmäßig' },

@@ -5,6 +5,8 @@
 // Die reinen Funktionen (Kalender, Tageszeile, Ligaleiter …) prüft
 // tests/vereinsheim.test.ts; bitte nur typentfernbares TypeScript (node --test).
 
+import { ladeAufnahme } from './aufnahme.ts';
+
 export type Spiel = 'coc' | 'cr' | 'bs';
 
 export interface SpielVorlage {
@@ -33,7 +35,8 @@ export interface Clan {
     mitglieder: number | null;
     kapazitaet: number;
     frei: number | null;
-    rathaus: number | null;
+    /** CoC: echte Aufnahmebedingung (aufnahme.ts), nie der Wert aus dem Spiel */
+    aufnahme: string | null;
     pokaleAb: number | null;
     liga: string | null;
     serie: number | null;
@@ -62,9 +65,9 @@ export function wappen(url: string | null | undefined, groesse = 70): Wappen | n
     return { src: `${m[1]}${stufe}${m[2]}`, srcset: `${m[1]}70${m[2]} 70w, ${m[1]}200${m[2]} 200w, ${m[1]}512${m[2]} 512w` };
 }
 
-/** Bedingung auf dem Wimpel: CoC nach Rathaus, CR/BS nach Trophäen. */
-export function bedingung(c: Pick<Clan, 'typ' | 'rathaus' | 'pokaleAb'>): string | null {
-    if (c.typ === 'coc') return c.rathaus ? `ab Rathaus ${c.rathaus}` : null;
+/** Bedingung auf dem Wimpel: CoC aus der Discord-Übersicht, CR/BS nach Trophäen. */
+export function bedingung(c: Pick<Clan, 'typ' | 'aufnahme' | 'pokaleAb'>): string | null {
+    if (c.typ === 'coc') return c.aufnahme;
     return c.pokaleAb ? `ab ${zahl(c.pokaleAb)} Pok.` : null;
 }
 
@@ -255,8 +258,10 @@ function zahlImSpiel(c: any): number | null {
 export async function ladeClans(api: string): Promise<SpielDaten[]> {
     const erg = await Promise.allSettled(
         SPIELE.map(async (sp) => {
+            const aufnahmeAnfrage = sp.typ === 'coc' ? ladeAufnahme() : null;
             const liste: any[] = await json(`${api}/api/${sp.typ}/clans`);
             const sortiert = (Array.isArray(liste) ? liste : []).sort((a, b) => (a.index || 0) - (b.index || 0));
+            const aufnahme = (await aufnahmeAnfrage) ?? {};
             const clans = await Promise.all(
                 sortiert.map(async (c): Promise<Clan> => {
                     let d: any = {};
@@ -275,7 +280,7 @@ export async function ladeClans(api: string): Promise<SpielDaten[]> {
                         mitglieder,
                         kapazitaet: sp.kapazitaet,
                         frei: mitglieder === null ? null : Math.max(0, sp.kapazitaet - mitglieder),
-                        rathaus: d.requiredTownhallLevel ?? null,
+                        aufnahme: aufnahme[c.tag] ?? null,
                         pokaleAb: d.requiredTrophies ?? null,
                         liga: sp.typ === 'coc' ? (d.warLeague?.name ?? null) : null,
                         serie: sp.typ === 'coc' ? (d.warWinStreak ?? null) : null,
